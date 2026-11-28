@@ -108,11 +108,7 @@ impl SessionEnvironment {
         );
         println!("🔧 [HANDSHAKE] Using API key (security delegated to CLI)");
 
-        let base_url = config
-            .base_url
-            .as_ref()
-            .map(|u| u.trim())
-            .filter(|u| !u.is_empty());
+        let base_url = config.effective_base_url();
 
         let mut push = |name: &str, value: &str| {
             vars.push((name.to_string(), value.to_string()));
@@ -127,8 +123,7 @@ impl SessionEnvironment {
                 }
             }
             "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
-            | "cheaperinference"
-            | "runcrate" => {
+            | "cheaperinference" | "runcrate" => {
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -159,9 +154,7 @@ impl SessionEnvironment {
             }
         }
 
-        // Strip inherited endpoints so only the configured base URL (if any)
-        // reaches the child. `apply_to` removes these before setting `vars`,
-        // so an explicitly configured endpoint is still applied.
+        // Strip inherited endpoints before applying the session's own endpoint.
         Ok(Self {
             _guards: Vec::new(),
             vars,
@@ -252,11 +245,25 @@ pub struct LLxprtConfig {
     pub base_url: Option<String>, // For custom/self-hosted providers
 }
 
+impl LLxprtConfig {
+    fn effective_base_url(&self) -> Option<&str> {
+        // Runcrate uses LLxprt's OpenAI provider, so always supply an endpoint
+        // to keep its credentials away from the OpenAI default.
+        self.base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|url| !url.is_empty())
+            .or(match self.provider.as_str() {
+                "runcrate" => Some("https://api.runcrate.ai/v1"),
+                _ => None,
+            })
+    }
+}
+
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
         "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
-        | "cheaperinference"
-        | "runcrate" => "openai",
+        | "cheaperinference" | "runcrate" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -703,15 +710,8 @@ pub async fn initialize_session<E: EventEmitter + 'static>(
             let llxprt_provider = llxprt_provider_name(config);
 
             // Build command with --provider and --model flags
-            let has_base_url = config
-                .base_url
-                .as_ref()
-                .map(|s| !s.trim().is_empty())
-                .unwrap_or(false);
-
-            let llxprt_args = if has_base_url {
-                let base_url = config.base_url.as_ref().unwrap();
-                println!("🔧 [HANDSHAKE] Using base URL (validated)");
+            let llxprt_args = if let Some(base_url) = config.effective_base_url() {
+                println!("🔧 [HANDSHAKE] Using LLxprt base URL");
                 format!(
                     "llxprt --experimental-acp --provider {} --model {} --baseurl {}",
                     llxprt_provider, config.model, base_url
@@ -2717,17 +2717,39 @@ mod tests {
             provider: "runcrate".to_string(),
             api_key: "runcrate-test".to_string(),
             model: "deepseek-ai/DeepSeek-V4.1-Flash".to_string(),
-            base_url: Some("https://api.runcrate.ai/v1".to_string()),
+            base_url: Some("https://runcrate-proxy.example.com/v1".to_string()),
         };
 
         assert_eq!(llxprt_provider_name(&config), "openai");
         let env = SessionEnvironment::setup_llxprt(&config).unwrap();
         assert_eq!(env.var(key_var), Some("runcrate-test"));
-        assert_eq!(env.var(url_var), Some("https://api.runcrate.ai/v1"));
+        assert_eq!(
+            env.var(url_var),
+            Some("https://runcrate-proxy.example.com/v1")
+        );
 
         // Nothing may leak into the parent process environment.
         assert!(std::env::var(key_var).is_err());
         assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_runcrate_defaults_to_runcrate_endpoint() {
+        for base_url in [None, Some(String::new()), Some(" \t".to_string())] {
+            let config = LLxprtConfig {
+                provider: "runcrate".to_string(),
+                api_key: "runcrate-test".to_string(),
+                model: "deepseek-ai/DeepSeek-V4.1-Flash".to_string(),
+                base_url,
+            };
+
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_API_KEY"), Some("runcrate-test"));
+            assert_eq!(
+                env.var("OPENAI_BASE_URL"),
+                Some("https://api.runcrate.ai/v1")
+            );
+        }
     }
 
     #[test]
