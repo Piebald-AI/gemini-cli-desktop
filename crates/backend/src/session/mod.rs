@@ -108,17 +108,7 @@ impl SessionEnvironment {
         );
         println!("🔧 [HANDSHAKE] Using API key (security delegated to CLI)");
 
-        let base_url = config
-            .base_url
-            .as_ref()
-            .map(|u| u.trim())
-            .filter(|u| !u.is_empty());
-
-        // Standard Compute runs on LLxprt's openai provider, so without an endpoint
-        // the key would be sent to the openai default host. Refuse to start instead.
-        if config.provider == "standardcompute" && base_url.is_none() {
-            anyhow::bail!("Standard Compute requires a base URL (https://api.stdcmpt.com/v1)");
-        }
+        let base_url = config.effective_base_url();
 
         // The LLxprt command line runs through `sh -lc` / `cmd.exe /C`, so a base
         // URL with shell syntax could start other commands with the key in their
@@ -145,6 +135,7 @@ impl SessionEnvironment {
             | "opper"
             | "api-route"
             | "atlascloud"
+            | "cheaperinference" | "runcrate"
             | "standardcompute" => {
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
@@ -176,9 +167,7 @@ impl SessionEnvironment {
             }
         }
 
-        // Strip inherited endpoints so only the configured base URL (if any)
-        // reaches the child. `apply_to` removes these before setting `vars`,
-        // so an explicitly configured endpoint is still applied.
+        // Strip inherited endpoints before applying the session's own endpoint.
         Ok(Self {
             _guards: Vec::new(),
             vars,
@@ -269,6 +258,22 @@ pub struct LLxprtConfig {
     pub base_url: Option<String>, // For custom/self-hosted providers
 }
 
+impl LLxprtConfig {
+    fn effective_base_url(&self) -> Option<&str> {
+        // Runcrate uses LLxprt's OpenAI provider, so always supply an endpoint
+        // to keep its credentials away from the OpenAI default.
+        self.base_url
+            .as_deref()
+            .map(str::trim)
+            .filter(|url| !url.is_empty())
+            .or(match self.provider.as_str() {
+                "runcrate" => Some("https://api.runcrate.ai/v1"),
+                "standardcompute" => Some("https://api.stdcmpt.com/v1"),
+                _ => None,
+            })
+    }
+}
+
 /// Characters that `sh -lc` or `cmd.exe /C` would interpret in the LLxprt command line.
 fn is_shell_metachar(c: char) -> bool {
     c.is_whitespace() || c.is_control() || "`$&|;<>()\"'\\^%!*?[]{}".contains(c)
@@ -287,6 +292,7 @@ fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
         | "opper"
         | "api-route"
         | "atlascloud"
+        | "cheaperinference" | "runcrate"
         | "standardcompute" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
@@ -736,15 +742,8 @@ pub async fn initialize_session<E: EventEmitter + 'static>(
             let llxprt_provider = llxprt_provider_name(config);
 
             // Build command with --provider and --model flags
-            let has_base_url = config
-                .base_url
-                .as_ref()
-                .map(|s| !s.trim().is_empty())
-                .unwrap_or(false);
-
-            let llxprt_args = if has_base_url {
-                let base_url = config.base_url.as_ref().unwrap().trim();
-                println!("🔧 [HANDSHAKE] Using base URL (validated)");
+            let llxprt_args = if let Some(base_url) = config.effective_base_url() {
+                println!("🔧 [HANDSHAKE] Using LLxprt base URL");
                 format!(
                     "llxprt --experimental-acp --provider {} --model {} --baseurl {}",
                     llxprt_provider, config.model, base_url
@@ -2701,6 +2700,88 @@ mod tests {
         // Nothing may leak into the parent process environment.
         assert!(std::env::var(key_var).is_err());
         assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_cheaperinference_with_base_url() {
+        let key_var = "OPENAI_API_KEY";
+        let url_var = "OPENAI_BASE_URL";
+        unsafe {
+            std::env::remove_var(key_var);
+        }
+        unsafe {
+            std::env::remove_var(url_var);
+        }
+
+        let config = LLxprtConfig {
+            provider: "cheaperinference".to_string(),
+            api_key: "ci-test".to_string(),
+            model: "gpt-5.4-mini".to_string(),
+            base_url: Some("https://api.cheaperinference.com/v1".to_string()),
+        };
+
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var(key_var), Some("ci-test"));
+        assert_eq!(
+            env.var(url_var),
+            Some("https://api.cheaperinference.com/v1")
+        );
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var(key_var).is_err());
+        assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_runcrate_with_base_url() {
+        let key_var = "OPENAI_API_KEY";
+        let url_var = "OPENAI_BASE_URL";
+        unsafe {
+            std::env::remove_var(key_var);
+        }
+        unsafe {
+            std::env::remove_var(url_var);
+        }
+
+        let config = LLxprtConfig {
+            provider: "runcrate".to_string(),
+            api_key: "runcrate-test".to_string(),
+            model: "deepseek-ai/DeepSeek-V4.1-Flash".to_string(),
+            base_url: Some("https://runcrate-proxy.example.com/v1".to_string()),
+        };
+
+        assert_eq!(llxprt_provider_name(&config), "openai");
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var(key_var), Some("runcrate-test"));
+        assert_eq!(
+            env.var(url_var),
+            Some("https://runcrate-proxy.example.com/v1")
+        );
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var(key_var).is_err());
+        assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_runcrate_defaults_to_runcrate_endpoint() {
+        for base_url in [None, Some(String::new()), Some(" \t".to_string())] {
+            let config = LLxprtConfig {
+                provider: "runcrate".to_string(),
+                api_key: "runcrate-test".to_string(),
+                model: "deepseek-ai/DeepSeek-V4.1-Flash".to_string(),
+                base_url,
+            };
+
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_API_KEY"), Some("runcrate-test"));
+            assert_eq!(
+                env.var("OPENAI_BASE_URL"),
+                Some("https://api.runcrate.ai/v1")
+            );
+        }
     }
 
     #[test]

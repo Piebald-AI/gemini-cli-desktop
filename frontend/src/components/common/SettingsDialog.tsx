@@ -46,15 +46,19 @@ import {
   LLxprtRegion,
 } from "@/types/backend";
 import {
+  filterProviderModels,
   getMiniMaxEndpoint,
   MINIMAX_DEFAULT_MODEL,
+  MINIMAX_MODELS,
 } from "@/utils/providerConfig";
 import { supportedLanguages, languageNames } from "@/i18n";
 import {
   ATLASCLOUD_DEFAULT_MODEL,
+  RUNCRATE_DEFAULT_MODEL,
   MODEL_PLACEHOLDERS,
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
+  CHEAPER_INFERENCE_DEFAULT_MODEL,
   STANDARDCOMPUTE_DEFAULT_MODEL,
   supportsModelFetch,
 } from "@/utils/providerConfig";
@@ -89,7 +93,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const minimaxApiFormat = llxprtConfig.apiFormat ?? "openai";
   const minimaxRegion = llxprtConfig.region ?? "global";
 
-  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud)
+  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud, Runcrate)
   const [providerModels, setProviderModels] = useState<ProviderModel[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -142,6 +146,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     const isOpper = llxprtConfig.provider === "opper";
     const isAPIRoute = llxprtConfig.provider === "api-route";
     const isAtlasCloud = llxprtConfig.provider === "atlascloud";
+    const isCheaperInference = llxprtConfig.provider === "cheaperinference";
+    const isRuncrate = llxprtConfig.provider === "runcrate";
     const isStandardCompute = llxprtConfig.provider === "standardcompute";
     const providerLabel = isRequesty
       ? "Requesty"
@@ -151,7 +157,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           ? "API Route"
           : isAtlasCloud
             ? "Atlas Cloud"
-            : isStandardCompute
+            : isCheaperInference
+              ? "Cheaper Inference"
+              : isRuncrate
+                ? "Runcrate"
+                : isStandardCompute
               ? "Standard Compute"
               : "OpenRouter";
 
@@ -216,6 +226,16 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           headers,
           signal: controller.signal,
         });
+      } else if (isCheaperInference) {
+        response = await fetch("https://api.cheaperinference.com/v1/models", {
+          headers,
+          signal: controller.signal,
+        });
+      } else if (isRuncrate) {
+        response = await fetch("https://api.runcrate.ai/v1/models", {
+          headers,
+          signal: controller.signal,
+        });
       } else if (isStandardCompute) {
         response = await fetch("https://api.stdcmpt.com/v1/models", {
           headers,
@@ -246,10 +266,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
       const data = await response.json();
       const catalogue = Array.isArray(data) ? data : data.data || [];
-      // API Route also lists image/video models; only offer chat models here.
+      // API Route and Runcrate also list image/video/embedding models; only
+      // offer chat models here.
       const modelArray = isAPIRoute
         ? catalogue.filter(isAPIRouteChatModel)
-        : catalogue;
+        : isRuncrate
+          ? catalogue.filter(
+              (model: { output_modalities?: unknown }) =>
+                !Array.isArray(model.output_modalities) ||
+                model.output_modalities.includes("text")
+            )
+          : catalogue;
 
       // Provider or API key changed while the request was in flight
       if (!isCurrentFetch()) {
@@ -261,18 +288,15 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         return;
       }
 
-      const models: ProviderModel[] = modelArray.map(
-        (
-          model: ProviderModel & {
-            id: string;
-            name?: string;
-            description?: string;
-          }
-        ) => ({
-          id: model.id,
-          name: model.name || model.id,
-          description: model.description || "",
-        })
+      const models: ProviderModel[] = filterProviderModels(
+        llxprtConfig.provider,
+        modelArray.map(
+          (model: { id: string; name?: string; description?: string }) => ({
+            id: model.id,
+            name: model.name || model.id,
+            description: model.description || "",
+          })
+        )
       );
 
       setProviderModels(models);
@@ -772,6 +796,14 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://api.atlascloud.ai/v1";
                       updates.model = ATLASCLOUD_DEFAULT_MODEL;
                       onModelChange?.(ATLASCLOUD_DEFAULT_MODEL);
+                    } else if (value === "cheaperinference") {
+                      updates.baseUrl = "https://api.cheaperinference.com/v1";
+                      updates.model = CHEAPER_INFERENCE_DEFAULT_MODEL;
+                      onModelChange?.(CHEAPER_INFERENCE_DEFAULT_MODEL);
+                    } else if (value === "runcrate") {
+                      updates.baseUrl = "https://api.runcrate.ai/v1";
+                      updates.model = RUNCRATE_DEFAULT_MODEL;
+                      onModelChange?.(RUNCRATE_DEFAULT_MODEL);
                     } else if (value === "standardcompute") {
                       updates.baseUrl = "https://api.stdcmpt.com/v1";
                       updates.model = STANDARDCOMPUTE_DEFAULT_MODEL;
@@ -818,6 +850,12 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="atlascloud">
                       Atlas Cloud (Multi-provider)
+                    </SelectItem>
+                    <SelectItem value="cheaperinference">
+                      Cheaper Inference (Multi-provider)
+                    </SelectItem>
+                    <SelectItem value="runcrate">
+                      Runcrate (Open-weight models)
                     </SelectItem>
                     <SelectItem value="standardcompute">
                       Standard Compute (Multi-provider)
@@ -1023,6 +1061,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <Input
                     type="text"
                     value={llxprtConfig.model}
+                    list={
+                      llxprtConfig.provider === "minimax"
+                        ? "minimax-models"
+                        : undefined
+                    }
                     onChange={(e) => {
                       const value = e.target.value;
                       updateLLxprtConfig({ model: value });
@@ -1044,27 +1087,42 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                   : llxprtConfig.provider === "atlascloud"
                                     ? MODEL_PLACEHOLDERS.atlascloud
                                     : llxprtConfig.provider ===
+                                        "cheaperinference"
+                                      ? MODEL_PLACEHOLDERS.cheaperinference
+                                      : llxprtConfig.provider === "runcrate"
+                                        ? MODEL_PLACEHOLDERS.runcrate
+                                        : llxprtConfig.provider ===
                                         "standardcompute"
                                       ? MODEL_PLACEHOLDERS.standardcompute
                                       : llxprtConfig.provider === "gemini"
-                                        ? MODEL_PLACEHOLDERS.gemini
-                                        : llxprtConfig.provider === "qwen"
-                                          ? "qwen-max"
-                                          : llxprtConfig.provider === "groq"
-                                            ? "llama-3.3-70b-versatile"
-                                            : llxprtConfig.provider ===
-                                                "together"
-                                              ? "meta-llama/Llama-3-70b-chat-hf"
-                                              : llxprtConfig.provider === "xai"
-                                                ? "grok-beta"
+                                            ? MODEL_PLACEHOLDERS.gemini
+                                            : llxprtConfig.provider === "qwen"
+                                              ? "qwen-max"
+                                              : llxprtConfig.provider === "groq"
+                                                ? "llama-3.3-70b-versatile"
                                                 : llxprtConfig.provider ===
-                                                    "minimax"
-                                                  ? MINIMAX_DEFAULT_MODEL
-                                                  : "model-name"
+                                                 
+                                                "together"
+                                                  ? "meta-llama/Llama-3-70b-chat-hf"
+                                                  : llxprtConfig.provider ===
+                                                    "xai"
+                                                    ? "grok-beta"
+                                                    : llxprtConfig.provider ===
+                                                        "minimax"
+                                                      ? MINIMAX_DEFAULT_MODEL
+                                                      : "model-name"
                     }
                   />
                 )}
               </div>
+
+              {llxprtConfig.provider === "minimax" && (
+                <datalist id="minimax-models">
+                  {MINIMAX_MODELS.map((model) => (
+                    <option key={model} value={model} />
+                  ))}
+                </datalist>
+              )}
 
               {/* Base URL (only show for custom provider) */}
               {llxprtConfig.provider === "custom" && (

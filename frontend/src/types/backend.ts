@@ -37,6 +37,8 @@ export type LLxprtProvider =
   | "opper"
   | "api-route"
   | "atlascloud"
+  | "cheaperinference"
+  | "runcrate"
   | "standardcompute"
   | "gemini"
   | "qwen"
@@ -69,6 +71,8 @@ export function isLLxprtConfig(config: unknown): config is LLxprtConfig {
     "opper",
     "api-route",
     "atlascloud",
+    "cheaperinference",
+    "runcrate",
     "standardcompute",
     "gemini",
     "qwen",
