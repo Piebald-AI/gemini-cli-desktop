@@ -158,8 +158,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
             : isCheaperInference
               ? "Cheaper Inference"
               : isRuncrate
-              ? "Runcrate"
-              : "OpenRouter";
+                ? "Runcrate"
+                : "OpenRouter";
 
     if (!llxprtConfig.apiKey) {
       toast.error(`Please enter your ${providerLabel} API key first`);
@@ -1074,18 +1074,18 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                         "cheaperinference"
                                       ? MODEL_PLACEHOLDERS.cheaperinference
                                       : llxprtConfig.provider === "runcrate"
-                                      ? MODEL_PLACEHOLDERS.runcrate
-                                      : llxprtConfig.provider === "gemini"
+                                        ? MODEL_PLACEHOLDERS.runcrate
+                                        : llxprtConfig.provider === "gemini"
                                           ? MODEL_PLACEHOLDERS.gemini
                                           : llxprtConfig.provider === "qwen"
                                             ? "qwen-max"
                                             : llxprtConfig.provider === "groq"
                                               ? "llama-3.3-70b-versatile"
                                               : llxprtConfig.provider ===
-                                               
-                                                "together"
+                                                  "together"
                                                 ? "meta-llama/Llama-3-70b-chat-hf"
-                                                : llxprtConfig.provider === "xai"
+                                                : llxprtConfig.provider ===
+                                                    "xai"
                                                   ? "grok-beta"
                                                   : llxprtConfig.provider ===
                                                       "minimax"
