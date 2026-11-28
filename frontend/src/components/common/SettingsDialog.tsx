@@ -162,8 +162,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               : isRuncrate
                 ? "Runcrate"
                 : isStandardCompute
-              ? "Standard Compute"
-              : "OpenRouter";
+                  ? "Standard Compute"
+                  : "OpenRouter";
 
     if (!llxprtConfig.apiKey) {
       toast.error(`Please enter your ${providerLabel} API key first`);
@@ -1092,20 +1092,19 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                       : llxprtConfig.provider === "runcrate"
                                         ? MODEL_PLACEHOLDERS.runcrate
                                         : llxprtConfig.provider ===
-                                        "standardcompute"
-                                      ? MODEL_PLACEHOLDERS.standardcompute
-                                      : llxprtConfig.provider === "gemini"
+                                            "standardcompute"
+                                          ? MODEL_PLACEHOLDERS.standardcompute
+                                          : llxprtConfig.provider === "gemini"
                                             ? MODEL_PLACEHOLDERS.gemini
                                             : llxprtConfig.provider === "qwen"
                                               ? "qwen-max"
                                               : llxprtConfig.provider === "groq"
                                                 ? "llama-3.3-70b-versatile"
                                                 : llxprtConfig.provider ===
-                                                 
-                                                "together"
+                                                    "together"
                                                   ? "meta-llama/Llama-3-70b-chat-hf"
                                                   : llxprtConfig.provider ===
-                                                    "xai"
+                                                      "xai"
                                                     ? "grok-beta"
                                                     : llxprtConfig.provider ===
                                                         "minimax"

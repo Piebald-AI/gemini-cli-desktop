@@ -110,10 +110,8 @@ impl SessionEnvironment {
 
         let base_url = config.effective_base_url();
 
-        // The LLxprt command line runs through `sh -lc` / `cmd.exe /C`, so a base
-        // URL with shell syntax could start other commands with the key in their
-        // environment. Refuse it before anything is launched.
-        if let Some(c) = base_url.and_then(shell_metachar_in) {
+        // Reject command syntax before the launch code passes the URL as a quoted argument.
+        if let Some(c) = base_url.and_then(unsupported_llxprt_url_char) {
             anyhow::bail!("Base URL contains an unsupported character: {c:?}");
         }
 
@@ -129,14 +127,8 @@ impl SessionEnvironment {
                     push("ANTHROPIC_BASE_URL", url);
                 }
             }
-            "openai"
-            | "openrouter"
-            | "requesty"
-            | "opper"
-            | "api-route"
-            | "atlascloud"
-            | "cheaperinference" | "runcrate"
-            | "standardcompute" => {
+            "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
+            | "cheaperinference" | "runcrate" | "standardcompute" => {
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -274,26 +266,57 @@ impl LLxprtConfig {
     }
 }
 
-/// Characters that `sh -lc` or `cmd.exe /C` would interpret in the LLxprt command line.
-fn is_shell_metachar(c: char) -> bool {
-    c.is_whitespace() || c.is_control() || "`$&|;<>()\"'\\^%!*?[]{}".contains(c)
+/// Reject command syntax and characters that could break Windows argument quoting.
+fn unsupported_llxprt_url_char(value: &str) -> Option<char> {
+    value
+        .chars()
+        .find(|&c| c.is_whitespace() || c.is_control() || "`$&|;<>()\"\\^!*?{}".contains(c))
 }
 
-/// The first character in `value` that the shell would interpret, if any.
-fn shell_metachar_in(value: &str) -> Option<char> {
-    value.chars().find(|&c| is_shell_metachar(c))
+#[cfg(not(windows))]
+fn quote_llxprt_base_url(url: &str) -> String {
+    format!("'{}'", url.replace('\'', "'\\''"))
+}
+
+/// Builds the command after `setup_llxprt` has validated the effective URL.
+fn llxprt_command(config: &LLxprtConfig) -> Command {
+    let provider = llxprt_provider_name(config);
+    let model = &config.model;
+    let mut args = format!("llxprt --experimental-acp --provider {provider} --model {model}");
+    let base_url = config.effective_base_url();
+
+    #[cfg(windows)]
+    {
+        let mut command = Command::new("cmd.exe");
+        command.args(["/D", "/V:OFF", "/C"]);
+        if let Some(url) = base_url {
+            // cmd expands this reference once and leaves percent escapes in its
+            // value intact. Keep delayed expansion off and avoid CALL reparsing.
+            const URL_VAR: &str = "PIEBALD_LLXPRT_BASE_URL";
+            command.env(URL_VAR, url);
+            args.push_str(&format!(" --baseurl \"%{URL_VAR}%\""));
+        }
+        command.raw_arg(args);
+        command.creation_flags(CREATE_NO_WINDOW);
+        command
+    }
+
+    #[cfg(not(windows))]
+    {
+        if let Some(url) = base_url {
+            args.push_str(" --baseurl ");
+            args.push_str(&quote_llxprt_base_url(url));
+        }
+        let mut command = Command::new("sh");
+        command.args(["-lc", &args]);
+        command
+    }
 }
 
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
-        "openrouter"
-        | "minimax"
-        | "requesty"
-        | "opper"
-        | "api-route"
-        | "atlascloud"
-        | "cheaperinference" | "runcrate"
-        | "standardcompute" => "openai",
+        "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
+        | "cheaperinference" | "runcrate" | "standardcompute" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -693,9 +716,8 @@ pub async fn initialize_session<E: EventEmitter + 'static>(
         println!("🚀 [HANDSHAKE] Auth method: {}", auth.method);
     }
 
-    // Setup environment variables with automatic cleanup. This runs before the
-    // first progress event so a rejected config (e.g. a Standard Compute
-    // session without a base URL) fails without leaving startup progress shown.
+    // Set up the environment before the first progress event so invalid
+    // configuration can fail without leaving startup progress shown.
     let session_env = {
         if let Some(config) = &llxprt_config {
             Some(SessionEnvironment::setup_llxprt(config)?)
@@ -739,45 +761,7 @@ pub async fn initialize_session<E: EventEmitter + 'static>(
     // Build command based on backend type
     let mut cmd = {
         if let Some(config) = &llxprt_config {
-            let llxprt_provider = llxprt_provider_name(config);
-
-            // Build command with --provider and --model flags
-            let llxprt_args = if let Some(base_url) = config.effective_base_url() {
-                println!("🔧 [HANDSHAKE] Using LLxprt base URL");
-                format!(
-                    "llxprt --experimental-acp --provider {} --model {} --baseurl {}",
-                    llxprt_provider, config.model, base_url
-                )
-            } else {
-                println!("🔧 [HANDSHAKE] No base URL specified, using provider defaults");
-                format!(
-                    "llxprt --experimental-acp --provider {} --model {}",
-                    llxprt_provider, config.model
-                )
-            };
-
-            #[cfg(windows)]
-            {
-                println!(
-                    "🔧 [HANDSHAKE] Creating Windows LLxprt command: cmd.exe /C {}",
-                    llxprt_args
-                );
-                let mut c = Command::new("cmd.exe");
-                c.args(["/C", &llxprt_args]);
-                #[cfg(windows)]
-                c.creation_flags(CREATE_NO_WINDOW);
-                c
-            }
-            #[cfg(not(windows))]
-            {
-                println!(
-                    "🔧 [HANDSHAKE] Creating Unix LLxprt command: sh -lc '{}'",
-                    llxprt_args
-                );
-                let mut c = Command::new("sh");
-                c.args(["-lc", &llxprt_args]);
-                c
-            }
+            llxprt_command(config)
         } else if let Some(config) = &backend_config {
             let yolo_flag = config.yolo.unwrap_or(false);
 
@@ -2815,7 +2799,7 @@ mod tests {
     }
 
     #[test]
-    fn test_session_environment_llxprt_standardcompute_requires_base_url() {
+    fn test_session_environment_llxprt_standardcompute_defaults_to_official_endpoint() {
         for base_url in [None, Some("   ".to_string())] {
             let config = LLxprtConfig {
                 provider: "standardcompute".to_string(),
@@ -2823,7 +2807,65 @@ mod tests {
                 model: "StandardCompute".to_string(),
                 base_url,
             };
-            assert!(SessionEnvironment::setup_llxprt(&config).is_err());
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(
+                env.var("OPENAI_BASE_URL"),
+                Some("https://api.stdcmpt.com/v1")
+            );
+        }
+    }
+
+    #[tokio::test]
+    async fn test_llxprt_command_passes_base_url_verbatim() {
+        let dir = tempfile::tempdir().unwrap();
+        #[cfg(windows)]
+        std::fs::write(dir.path().join("llxprt.cmd"), "@echo %~7\r\n").unwrap();
+        #[cfg(not(windows))]
+        {
+            // An unquoted IPv6 URL would match this path as a glob.
+            let glob_match = dir.path().join("http:/1:8000");
+            std::fs::create_dir_all(&glob_match).unwrap();
+            std::fs::write(glob_match.join("v1"), "").unwrap();
+        }
+
+        for url in [
+            "http://[::1]:8000/v1",
+            "https://gateway.example/tenant%2Fteam/v1",
+            "https://gateway.example/tenant%2Fteam%20name/v1",
+            "https://gateway.example/team's/v1",
+        ] {
+            let config = LLxprtConfig {
+                provider: "custom".to_string(),
+                api_key: "test-key".to_string(),
+                model: "test-model".to_string(),
+                base_url: Some(format!(" {url} ")),
+            };
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_BASE_URL"), Some(url));
+
+            let mut command = llxprt_command(&config);
+            env.apply_to(&mut command);
+            #[cfg(not(windows))]
+            let mut command = {
+                let script = command
+                    .as_std()
+                    .get_args()
+                    .nth(1)
+                    .unwrap()
+                    .to_str()
+                    .unwrap();
+                let mut shell = Command::new("sh");
+                shell.args([
+                    "-c",
+                    &format!("llxprt() {{ printf '%s\\n' \"$7\"; }}; {script}"),
+                ]);
+                shell
+            };
+            command.current_dir(dir.path());
+
+            let output = command.output().await.unwrap();
+            assert!(output.status.success(), "{:?}", output);
+            assert_eq!(String::from_utf8(output.stdout).unwrap().trim_end(), url);
         }
     }
 
@@ -2835,7 +2877,8 @@ mod tests {
             "https://$(id).example.com/v1",
             "https://api.stdcmpt.com/`id`",
             "https://api.stdcmpt.com/v1|cat",
-            "https://api.stdcmpt.com/%PATH%",
+            "https://api.stdcmpt.com/v1\"",
+            "https://api.stdcmpt.com/v1\nextra",
         ] {
             let config = LLxprtConfig {
                 provider: "standardcompute".to_string(),
