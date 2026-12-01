@@ -95,6 +95,10 @@ export const llxprtProviderDefaults: Record<
     baseUrl: "https://api.runcrate.ai/v1",
     modelPlaceholder: "deepseek-ai/DeepSeek-V4.1-Flash",
   },
+  morse: {
+    baseUrl: "https://inference.trymorse.ai/v1",
+    modelPlaceholder: "z-ai/glm-5.3-flash-uncensored",
+  },
   gemini: {
     baseUrl: "",
     modelPlaceholder: "gemini-3.1-pro-preview",
