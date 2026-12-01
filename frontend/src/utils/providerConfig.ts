@@ -46,6 +46,8 @@ export const CHEAPER_INFERENCE_DEFAULT_MODEL = "gpt-5.4-mini";
 
 export const RUNCRATE_DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 
+export const MORSE_DEFAULT_MODEL = "z-ai/glm-5.3-flash-uncensored";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -167,6 +169,16 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     defaultModel: RUNCRATE_DEFAULT_MODEL,
     supportsModelFetch: true,
     getApiKeyUrl: "https://runcrate.ai/dashboard/api-keys",
+  },
+  morse: {
+    name: "Morse (Uncensored + private)",
+    description:
+      "Private OpenAI-compatible API with uncensored and standard open-weight models",
+    requiresBaseUrl: true,
+    defaultBaseUrl: "https://inference.trymorse.ai/v1",
+    defaultModel: MORSE_DEFAULT_MODEL,
+    supportsModelFetch: true,
+    getApiKeyUrl: "https://console.trymorse.ai",
   },
   gemini: {
     name: "Google Gemini",
@@ -293,6 +305,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   atlascloud: ATLASCLOUD_DEFAULT_MODEL,
   cheaperinference: CHEAPER_INFERENCE_DEFAULT_MODEL,
   runcrate: RUNCRATE_DEFAULT_MODEL,
+  morse: MORSE_DEFAULT_MODEL,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",

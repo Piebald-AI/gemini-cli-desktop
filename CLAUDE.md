@@ -24,7 +24,7 @@ Gemini CLI Desktop is a powerful, cross-platform desktop and web application tha
 - **Dual deployment modes**: Native desktop app and web application
 - **Real-time communication**: WebSocket-based event system for live updates
 - **Tool call confirmation**: User approval workflow for AI agent actions
-- **Multi-backend support**: Gemini CLI, Qwen Code, and LLxprt Code integration with support for 10+ AI providers (Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Gemini, Qwen, Groq, Together, xAI, and custom endpoints)
+- **Multi-backend support**: Gemini CLI, Qwen Code, and LLxprt Code integration with support for 10+ AI providers (Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Morse, Gemini, Qwen, Groq, Together, xAI, and custom endpoints)
 - **Project management**: Session-based workspace management with chat history
 - **Security-first design**: Comprehensive command filtering and permission system
 - **Internationalization**: Full i18n support with language switching for English, Chinese Simplified, and Traditional Chinese
@@ -51,7 +51,7 @@ The project is organized as a Rust workspace with three main crates:
   - Comprehensive test suite with property-based testing
 - **Session Management** (`session/mod.rs`) - CLI process orchestration
   - Multi-backend support: Gemini CLI, Qwen Code, and LLxprt Code
-  - LLxprt provider configuration for 10+ AI providers (Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Gemini, Qwen, Groq, Together, xAI, custom)
+  - LLxprt provider configuration for 10+ AI providers (Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Morse, Gemini, Qwen, Groq, Together, xAI, custom)
   - Working directory context preservation
   - Process lifecycle management
   - Authentication handling (API keys, Vertex AI, OAuth)
@@ -774,7 +774,7 @@ interface QwenConfig {
 
 **LLxprt Configuration** (NEW):
 ```typescript
-type LLxprtProvider = "anthropic" | "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud" | "cheaperinference" | "runcrate" | "gemini"
+type LLxprtProvider = "anthropic" | "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud" | "cheaperinference" | "runcrate" | "morse" | "gemini"
                     | "qwen" | "groq" | "together" | "xai" | "custom";
 
 interface LLxprtConfig {
@@ -796,6 +796,7 @@ interface LLxprtConfig {
 - **Atlas Cloud**: `deepseek-ai/deepseek-v4-flash`, base URL: `https://api.atlascloud.ai/v1`
 - **Cheaper Inference**: `gpt-5.4-mini`, base URL: `https://api.cheaperinference.com/v1`
 - **Runcrate**: `deepseek-ai/DeepSeek-V4.1-Flash`, base URL: `https://api.runcrate.ai/v1`. Fetch Models loads the authenticated catalogue and keeps only text-output (chat) models.
+- **Morse**: `z-ai/glm-5.3-flash-uncensored`, base URL: `https://inference.trymorse.ai/v1`. Private, OpenAI-compatible API whose catalogue includes uncensored open-weight models; Fetch Models loads `GET /v1/models`.
 - **Gemini** (via LLxprt): `gemini-2.0-flash-exp`
 - **Qwen** (via LLxprt): `qwen-max`
 - **Groq**: `llama-3.3-70b-versatile`
@@ -805,7 +806,7 @@ interface LLxprtConfig {
 
 #### Authentication
 - **API key storage** (encrypted/secure storage planned)
-- **Multiple provider support** (Gemini, Vertex AI, Qwen, Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Groq, Together, xAI, custom)
+- **Multiple provider support** (Gemini, Vertex AI, Qwen, Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Morse, Groq, Together, xAI, custom)
 - **Session-based authentication** for web mode
 - **Unified backend configuration** with validation
 - **API key format validation** for supported providers

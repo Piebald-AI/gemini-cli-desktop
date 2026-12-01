@@ -123,7 +123,7 @@ impl SessionEnvironment {
                 }
             }
             "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
-            | "cheaperinference" | "runcrate" => {
+            | "cheaperinference" | "runcrate" | "morse" => {
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -247,14 +247,15 @@ pub struct LLxprtConfig {
 
 impl LLxprtConfig {
     fn effective_base_url(&self) -> Option<&str> {
-        // Runcrate uses LLxprt's OpenAI provider, so always supply an endpoint
-        // to keep its credentials away from the OpenAI default.
+        // Runcrate and Morse use LLxprt's OpenAI provider, so always supply an
+        // endpoint to keep their credentials away from the OpenAI default.
         self.base_url
             .as_deref()
             .map(str::trim)
             .filter(|url| !url.is_empty())
             .or(match self.provider.as_str() {
                 "runcrate" => Some("https://api.runcrate.ai/v1"),
+                "morse" => Some("https://inference.trymorse.ai/v1"),
                 _ => None,
             })
     }
@@ -263,7 +264,7 @@ impl LLxprtConfig {
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
         "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
-        | "cheaperinference" | "runcrate" => "openai",
+        | "cheaperinference" | "runcrate" | "morse" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -2748,6 +2749,54 @@ mod tests {
             assert_eq!(
                 env.var("OPENAI_BASE_URL"),
                 Some("https://api.runcrate.ai/v1")
+            );
+        }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_morse_with_base_url() {
+        let key_var = "OPENAI_API_KEY";
+        let url_var = "OPENAI_BASE_URL";
+        unsafe {
+            std::env::remove_var(key_var);
+        }
+        unsafe {
+            std::env::remove_var(url_var);
+        }
+
+        let config = LLxprtConfig {
+            provider: "morse".to_string(),
+            api_key: "morse-test".to_string(),
+            model: "z-ai/glm-5.3-flash-uncensored".to_string(),
+            base_url: Some("https://morse-proxy.example.com/v1".to_string()),
+        };
+
+        assert_eq!(llxprt_provider_name(&config), "openai");
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var(key_var), Some("morse-test"));
+        assert_eq!(env.var(url_var), Some("https://morse-proxy.example.com/v1"));
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var(key_var).is_err());
+        assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_morse_defaults_to_morse_endpoint() {
+        for base_url in [None, Some(String::new()), Some(" \t".to_string())] {
+            let config = LLxprtConfig {
+                provider: "morse".to_string(),
+                api_key: "morse-test".to_string(),
+                model: "z-ai/glm-5.3-flash-uncensored".to_string(),
+                base_url,
+            };
+
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_API_KEY"), Some("morse-test"));
+            assert_eq!(
+                env.var("OPENAI_BASE_URL"),
+                Some("https://inference.trymorse.ai/v1")
             );
         }
     }

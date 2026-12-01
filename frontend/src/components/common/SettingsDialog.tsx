@@ -55,6 +55,7 @@ import { supportedLanguages, languageNames } from "@/i18n";
 import {
   ATLASCLOUD_DEFAULT_MODEL,
   RUNCRATE_DEFAULT_MODEL,
+  MORSE_DEFAULT_MODEL,
   MODEL_PLACEHOLDERS,
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
@@ -92,7 +93,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const minimaxApiFormat = llxprtConfig.apiFormat ?? "openai";
   const minimaxRegion = llxprtConfig.region ?? "global";
 
-  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud, Runcrate)
+  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud, Runcrate, Morse)
   const [providerModels, setProviderModels] = useState<ProviderModel[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -147,6 +148,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     const isAtlasCloud = llxprtConfig.provider === "atlascloud";
     const isCheaperInference = llxprtConfig.provider === "cheaperinference";
     const isRuncrate = llxprtConfig.provider === "runcrate";
+    const isMorse = llxprtConfig.provider === "morse";
     const providerLabel = isRequesty
       ? "Requesty"
       : isOpper
@@ -159,7 +161,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               ? "Cheaper Inference"
               : isRuncrate
                 ? "Runcrate"
-                : "OpenRouter";
+                : isMorse
+                  ? "Morse"
+                  : "OpenRouter";
 
     if (!llxprtConfig.apiKey) {
       toast.error(`Please enter your ${providerLabel} API key first`);
@@ -229,6 +233,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         });
       } else if (isRuncrate) {
         response = await fetch("https://api.runcrate.ai/v1/models", {
+          headers,
+          signal: controller.signal,
+        });
+      } else if (isMorse) {
+        response = await fetch("https://inference.trymorse.ai/v1/models", {
           headers,
           signal: controller.signal,
         });
@@ -795,6 +804,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://api.runcrate.ai/v1";
                       updates.model = RUNCRATE_DEFAULT_MODEL;
                       onModelChange?.(RUNCRATE_DEFAULT_MODEL);
+                    } else if (value === "morse") {
+                      updates.baseUrl = "https://inference.trymorse.ai/v1";
+                      updates.model = MORSE_DEFAULT_MODEL;
+                      onModelChange?.(MORSE_DEFAULT_MODEL);
                     } else if (
                       [
                         "anthropic",
@@ -843,6 +856,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="runcrate">
                       Runcrate (Open-weight models)
+                    </SelectItem>
+                    <SelectItem value="morse">
+                      Morse (Uncensored + private)
                     </SelectItem>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
@@ -1075,22 +1091,24 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                       ? MODEL_PLACEHOLDERS.cheaperinference
                                       : llxprtConfig.provider === "runcrate"
                                         ? MODEL_PLACEHOLDERS.runcrate
-                                        : llxprtConfig.provider === "gemini"
-                                          ? MODEL_PLACEHOLDERS.gemini
-                                          : llxprtConfig.provider === "qwen"
-                                            ? "qwen-max"
-                                            : llxprtConfig.provider === "groq"
-                                              ? "llama-3.3-70b-versatile"
-                                              : llxprtConfig.provider ===
-                                                  "together"
-                                                ? "meta-llama/Llama-3-70b-chat-hf"
+                                        : llxprtConfig.provider === "morse"
+                                          ? MODEL_PLACEHOLDERS.morse
+                                          : llxprtConfig.provider === "gemini"
+                                            ? MODEL_PLACEHOLDERS.gemini
+                                            : llxprtConfig.provider === "qwen"
+                                              ? "qwen-max"
+                                              : llxprtConfig.provider === "groq"
+                                                ? "llama-3.3-70b-versatile"
                                                 : llxprtConfig.provider ===
-                                                    "xai"
-                                                  ? "grok-beta"
+                                                    "together"
+                                                  ? "meta-llama/Llama-3-70b-chat-hf"
                                                   : llxprtConfig.provider ===
-                                                      "minimax"
-                                                    ? MINIMAX_DEFAULT_MODEL
-                                                    : "model-name"
+                                                      "xai"
+                                                    ? "grok-beta"
+                                                    : llxprtConfig.provider ===
+                                                        "minimax"
+                                                      ? MINIMAX_DEFAULT_MODEL
+                                                      : "model-name"
                     }
                   />
                 )}
