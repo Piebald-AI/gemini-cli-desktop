@@ -71,6 +71,9 @@ pub(crate) struct SessionEnvironment {
 /// session's API key to an endpoint the user did not configure.
 const LLXPRT_ENDPOINT_VARS: [&str; 2] = ["OPENAI_BASE_URL", "ANTHROPIC_BASE_URL"];
 
+/// Where a local LiteLLM proxy listens when the user leaves the address empty.
+const LITELLM_DEFAULT_BASE_URL: &str = "http://localhost:4000/v1";
+
 impl SessionEnvironment {
     /// Applies the session-scoped environment to a child `Command`.
     ///
@@ -123,7 +126,9 @@ impl SessionEnvironment {
                 }
             }
             "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
-            | "cheaperinference" | "runcrate" => {
+            | "cheaperinference" | "runcrate" | "litellm" => {
+                // Set even when empty (a LiteLLM proxy without auth), so an
+                // inherited OpenAI key never reaches the configured endpoint.
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -247,14 +252,16 @@ pub struct LLxprtConfig {
 
 impl LLxprtConfig {
     fn effective_base_url(&self) -> Option<&str> {
-        // Runcrate uses LLxprt's OpenAI provider, so always supply an endpoint
-        // to keep its credentials away from the OpenAI default.
+        // Runcrate and LiteLLM use LLxprt's OpenAI provider, so always supply
+        // an endpoint to keep their credentials away from the OpenAI default.
+        // A LiteLLM proxy is self-hosted; `litellm --config` listens on :4000.
         self.base_url
             .as_deref()
             .map(str::trim)
             .filter(|url| !url.is_empty())
             .or(match self.provider.as_str() {
                 "runcrate" => Some("https://api.runcrate.ai/v1"),
+                "litellm" => Some(LITELLM_DEFAULT_BASE_URL),
                 _ => None,
             })
     }
@@ -263,7 +270,7 @@ impl LLxprtConfig {
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
         "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
-        | "cheaperinference" | "runcrate" => "openai",
+        | "cheaperinference" | "runcrate" | "litellm" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -2748,6 +2755,55 @@ mod tests {
             assert_eq!(
                 env.var("OPENAI_BASE_URL"),
                 Some("https://api.runcrate.ai/v1")
+            );
+        }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_litellm_with_base_url() {
+        let config = LLxprtConfig {
+            provider: "litellm".to_string(),
+            api_key: "sk-litellm-virtual".to_string(),
+            model: "claude-sonnet".to_string(),
+            base_url: Some(" https://litellm.internal.example.com/v1 ".to_string()),
+        };
+
+        assert_eq!(llxprt_provider_name(&config), "openai");
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var("OPENAI_API_KEY"), Some("sk-litellm-virtual"));
+        assert_eq!(
+            env.var("OPENAI_BASE_URL"),
+            Some("https://litellm.internal.example.com/v1")
+        );
+        assert_eq!(
+            config.effective_base_url(),
+            Some("https://litellm.internal.example.com/v1")
+        );
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var("OPENAI_API_KEY").is_err());
+        assert!(std::env::var("OPENAI_BASE_URL").is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_litellm_defaults_to_local_proxy() {
+        for base_url in [None, Some(String::new()), Some("  ".to_string())] {
+            let config = LLxprtConfig {
+                provider: "litellm".to_string(),
+                api_key: String::new(),
+                model: "gpt-4.1-mini".to_string(),
+                base_url,
+            };
+
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_BASE_URL"), Some("http://localhost:4000/v1"));
+            // A proxy without auth gets an empty key, which also replaces any
+            // OPENAI_API_KEY the app inherited.
+            assert_eq!(env.var("OPENAI_API_KEY"), Some(""));
+            assert_eq!(
+                config.effective_base_url(),
+                Some("http://localhost:4000/v1")
             );
         }
     }
