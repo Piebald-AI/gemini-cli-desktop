@@ -46,6 +46,11 @@ export const CHEAPER_INFERENCE_DEFAULT_MODEL = "gpt-5.4-mini";
 
 export const RUNCRATE_DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 
+/** A LiteLLM proxy is self-hosted; `litellm --config` listens on port 4000. */
+export const LITELLM_DEFAULT_BASE_URL = "http://localhost:4000/v1";
+/** Model names are the aliases the proxy's operator configured. */
+export const LITELLM_MODEL_PLACEHOLDER = "model alias from your proxy";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -167,6 +172,16 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     defaultModel: RUNCRATE_DEFAULT_MODEL,
     supportsModelFetch: true,
     getApiKeyUrl: "https://runcrate.ai/dashboard/api-keys",
+  },
+  litellm: {
+    name: "LiteLLM (Self-hosted proxy)",
+    description:
+      "Your LiteLLM proxy, routing to the providers its config lists",
+    requiresBaseUrl: true,
+    defaultBaseUrl: LITELLM_DEFAULT_BASE_URL,
+    // The proxy's aliases differ per deployment; Fetch Models lists them.
+    defaultModel: "",
+    supportsModelFetch: true,
   },
   gemini: {
     name: "Google Gemini",
@@ -293,6 +308,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   atlascloud: ATLASCLOUD_DEFAULT_MODEL,
   cheaperinference: CHEAPER_INFERENCE_DEFAULT_MODEL,
   runcrate: RUNCRATE_DEFAULT_MODEL,
+  litellm: LITELLM_MODEL_PLACEHOLDER,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",
