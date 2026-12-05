@@ -59,6 +59,7 @@ import {
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
   CHEAPER_INFERENCE_DEFAULT_MODEL,
+  STANDARDCOMPUTE_DEFAULT_MODEL,
   supportsModelFetch,
 } from "@/utils/providerConfig";
 
@@ -147,6 +148,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     const isAtlasCloud = llxprtConfig.provider === "atlascloud";
     const isCheaperInference = llxprtConfig.provider === "cheaperinference";
     const isRuncrate = llxprtConfig.provider === "runcrate";
+    const isStandardCompute = llxprtConfig.provider === "standardcompute";
     const providerLabel = isRequesty
       ? "Requesty"
       : isOpper
@@ -159,7 +161,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               ? "Cheaper Inference"
               : isRuncrate
                 ? "Runcrate"
-                : "OpenRouter";
+                : isStandardCompute
+                  ? "Standard Compute"
+                  : "OpenRouter";
 
     if (!llxprtConfig.apiKey) {
       toast.error(`Please enter your ${providerLabel} API key first`);
@@ -229,6 +233,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         });
       } else if (isRuncrate) {
         response = await fetch("https://api.runcrate.ai/v1/models", {
+          headers,
+          signal: controller.signal,
+        });
+      } else if (isStandardCompute) {
+        response = await fetch("https://api.stdcmpt.com/v1/models", {
           headers,
           signal: controller.signal,
         });
@@ -795,6 +804,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://api.runcrate.ai/v1";
                       updates.model = RUNCRATE_DEFAULT_MODEL;
                       onModelChange?.(RUNCRATE_DEFAULT_MODEL);
+                    } else if (value === "standardcompute") {
+                      updates.baseUrl = "https://api.stdcmpt.com/v1";
+                      updates.model = STANDARDCOMPUTE_DEFAULT_MODEL;
+                      onModelChange?.(STANDARDCOMPUTE_DEFAULT_MODEL);
                     } else if (
                       [
                         "anthropic",
@@ -843,6 +856,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="runcrate">
                       Runcrate (Open-weight models)
+                    </SelectItem>
+                    <SelectItem value="standardcompute">
+                      Standard Compute (Multi-provider)
                     </SelectItem>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
@@ -1075,22 +1091,25 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                       ? MODEL_PLACEHOLDERS.cheaperinference
                                       : llxprtConfig.provider === "runcrate"
                                         ? MODEL_PLACEHOLDERS.runcrate
-                                        : llxprtConfig.provider === "gemini"
-                                          ? MODEL_PLACEHOLDERS.gemini
-                                          : llxprtConfig.provider === "qwen"
-                                            ? "qwen-max"
-                                            : llxprtConfig.provider === "groq"
-                                              ? "llama-3.3-70b-versatile"
-                                              : llxprtConfig.provider ===
-                                                  "together"
-                                                ? "meta-llama/Llama-3-70b-chat-hf"
+                                        : llxprtConfig.provider ===
+                                            "standardcompute"
+                                          ? MODEL_PLACEHOLDERS.standardcompute
+                                          : llxprtConfig.provider === "gemini"
+                                            ? MODEL_PLACEHOLDERS.gemini
+                                            : llxprtConfig.provider === "qwen"
+                                              ? "qwen-max"
+                                              : llxprtConfig.provider === "groq"
+                                                ? "llama-3.3-70b-versatile"
                                                 : llxprtConfig.provider ===
-                                                    "xai"
-                                                  ? "grok-beta"
+                                                    "together"
+                                                  ? "meta-llama/Llama-3-70b-chat-hf"
                                                   : llxprtConfig.provider ===
-                                                      "minimax"
-                                                    ? MINIMAX_DEFAULT_MODEL
-                                                    : "model-name"
+                                                      "xai"
+                                                    ? "grok-beta"
+                                                    : llxprtConfig.provider ===
+                                                        "minimax"
+                                                      ? MINIMAX_DEFAULT_MODEL
+                                                      : "model-name"
                     }
                   />
                 )}

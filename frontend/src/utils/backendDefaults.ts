@@ -8,6 +8,7 @@ import {
   API_ROUTE_DEFAULT_MODEL,
   getMiniMaxEndpoint,
   MINIMAX_DEFAULT_MODEL,
+  STANDARDCOMPUTE_DEFAULT_MODEL,
 } from "./providerConfig";
 
 export const defaultGeminiConfig: GeminiConfig = {
@@ -94,6 +95,10 @@ export const llxprtProviderDefaults: Record<
   runcrate: {
     baseUrl: "https://api.runcrate.ai/v1",
     modelPlaceholder: "deepseek-ai/DeepSeek-V4.1-Flash",
+  },
+  standardcompute: {
+    baseUrl: "https://api.stdcmpt.com/v1",
+    modelPlaceholder: STANDARDCOMPUTE_DEFAULT_MODEL,
   },
   gemini: {
     baseUrl: "",
