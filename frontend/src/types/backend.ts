@@ -40,6 +40,7 @@ export type LLxprtProvider =
   | "cheaperinference"
   | "runcrate"
   | "standardcompute"
+  | "impactrelay"
   | "gemini"
   | "qwen"
   | "groq"
@@ -74,6 +75,7 @@ export function isLLxprtConfig(config: unknown): config is LLxprtConfig {
     "cheaperinference",
     "runcrate",
     "standardcompute",
+    "impactrelay",
     "gemini",
     "qwen",
     "groq",

@@ -50,6 +50,8 @@ export const RUNCRATE_DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 // handle it, with automatic fallback. Pinned model ids come from /v1/models.
 export const STANDARDCOMPUTE_DEFAULT_MODEL = "StandardCompute";
 
+export const IMPACT_RELAY_DEFAULT_MODEL = "claude-sonnet-5-5";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -182,6 +184,17 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     supportsModelFetch: true,
     getApiKeyUrl: "https://standardcompute.com",
   },
+  impactrelay: {
+    name: "Impact Relay (Multi-provider)",
+    description:
+      "OpenAI-compatible gateway for GPT, Claude, Gemini, Grok and other models",
+    requiresBaseUrl: true,
+    defaultBaseUrl: "https://api.impact-relay.com/v1",
+    defaultModel: IMPACT_RELAY_DEFAULT_MODEL,
+    // The API does not answer CORS preflight, so the model id is typed in.
+    supportsModelFetch: false,
+    getApiKeyUrl: "https://impact-relay.com/api-keys",
+  },
   gemini: {
     name: "Google Gemini",
     description: "Gemini models from Google AI",
@@ -308,6 +321,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   cheaperinference: CHEAPER_INFERENCE_DEFAULT_MODEL,
   runcrate: RUNCRATE_DEFAULT_MODEL,
   standardcompute: STANDARDCOMPUTE_DEFAULT_MODEL,
+  impactrelay: IMPACT_RELAY_DEFAULT_MODEL,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",
