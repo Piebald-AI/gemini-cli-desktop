@@ -166,8 +166,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 : isStandardCompute
                   ? "Standard Compute"
                   : isMorse
-                  ? "Morse"
-                  : "OpenRouter";
+                    ? "Morse"
+                    : "OpenRouter";
 
     if (!llxprtConfig.apiKey) {
       toast.error(`Please enter your ${providerLabel} API key first`);
@@ -1111,12 +1111,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                             "standardcompute"
                                           ? MODEL_PLACEHOLDERS.standardcompute
                                           : llxprtConfig.provider === "morse"
-                                          ? MODEL_PLACEHOLDERS.morse
-                                          : llxprtConfig.provider === "gemini"
+                                            ? MODEL_PLACEHOLDERS.morse
+                                            : llxprtConfig.provider === "gemini"
                                               ? MODEL_PLACEHOLDERS.gemini
                                               : llxprtConfig.provider === "qwen"
                                                 ? "qwen-max"
-                                                : llxprtConfig.provider === "groq"
+                                                : llxprtConfig.provider ===
+                                                    "groq"
                                                   ? "llama-3.3-70b-versatile"
                                                   : llxprtConfig.provider ===
                                                       "together"
