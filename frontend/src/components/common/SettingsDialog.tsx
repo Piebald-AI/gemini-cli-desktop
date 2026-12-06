@@ -60,6 +60,7 @@ import {
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
   CHEAPER_INFERENCE_DEFAULT_MODEL,
+  STANDARDCOMPUTE_DEFAULT_MODEL,
   supportsModelFetch,
 } from "@/utils/providerConfig";
 
@@ -148,6 +149,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     const isAtlasCloud = llxprtConfig.provider === "atlascloud";
     const isCheaperInference = llxprtConfig.provider === "cheaperinference";
     const isRuncrate = llxprtConfig.provider === "runcrate";
+    const isStandardCompute = llxprtConfig.provider === "standardcompute";
     const isMorse = llxprtConfig.provider === "morse";
     const providerLabel = isRequesty
       ? "Requesty"
@@ -161,7 +163,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
               ? "Cheaper Inference"
               : isRuncrate
                 ? "Runcrate"
-                : isMorse
+                : isStandardCompute
+                  ? "Standard Compute"
+                  : isMorse
                   ? "Morse"
                   : "OpenRouter";
 
@@ -233,6 +237,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         });
       } else if (isRuncrate) {
         response = await fetch("https://api.runcrate.ai/v1/models", {
+          headers,
+          signal: controller.signal,
+        });
+      } else if (isStandardCompute) {
+        response = await fetch("https://api.stdcmpt.com/v1/models", {
           headers,
           signal: controller.signal,
         });
@@ -804,6 +813,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://api.runcrate.ai/v1";
                       updates.model = RUNCRATE_DEFAULT_MODEL;
                       onModelChange?.(RUNCRATE_DEFAULT_MODEL);
+                    } else if (value === "standardcompute") {
+                      updates.baseUrl = "https://api.stdcmpt.com/v1";
+                      updates.model = STANDARDCOMPUTE_DEFAULT_MODEL;
+                      onModelChange?.(STANDARDCOMPUTE_DEFAULT_MODEL);
                     } else if (value === "morse") {
                       updates.baseUrl = "https://inference.trymorse.ai/v1";
                       updates.model = MORSE_DEFAULT_MODEL;
@@ -856,6 +869,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="runcrate">
                       Runcrate (Open-weight models)
+                    </SelectItem>
+                    <SelectItem value="standardcompute">
+                      Standard Compute (Multi-provider)
                     </SelectItem>
                     <SelectItem value="morse">
                       Morse (Uncensored + private)
@@ -1069,11 +1085,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     onChange={(e) => {
                       const value = e.target.value;
                       updateLLxprtConfig({ model: value });
-                      onModelChange?.(value || "claude-3-5-sonnet-20241022");
+                      onModelChange?.(value || "claude-sonnet-5-5");
                     }}
                     placeholder={
                       llxprtConfig.provider === "anthropic"
-                        ? "claude-3-5-sonnet-20241022"
+                        ? "claude-sonnet-5-5"
                         : llxprtConfig.provider === "openai"
                           ? "gpt-4o"
                           : llxprtConfig.provider === "openrouter"
@@ -1091,24 +1107,27 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                       ? MODEL_PLACEHOLDERS.cheaperinference
                                       : llxprtConfig.provider === "runcrate"
                                         ? MODEL_PLACEHOLDERS.runcrate
-                                        : llxprtConfig.provider === "morse"
+                                        : llxprtConfig.provider ===
+                                            "standardcompute"
+                                          ? MODEL_PLACEHOLDERS.standardcompute
+                                          : llxprtConfig.provider === "morse"
                                           ? MODEL_PLACEHOLDERS.morse
                                           : llxprtConfig.provider === "gemini"
-                                            ? MODEL_PLACEHOLDERS.gemini
-                                            : llxprtConfig.provider === "qwen"
-                                              ? "qwen-max"
-                                              : llxprtConfig.provider === "groq"
-                                                ? "llama-3.3-70b-versatile"
-                                                : llxprtConfig.provider ===
-                                                    "together"
-                                                  ? "meta-llama/Llama-3-70b-chat-hf"
+                                              ? MODEL_PLACEHOLDERS.gemini
+                                              : llxprtConfig.provider === "qwen"
+                                                ? "qwen-max"
+                                                : llxprtConfig.provider === "groq"
+                                                  ? "llama-3.3-70b-versatile"
                                                   : llxprtConfig.provider ===
-                                                      "xai"
-                                                    ? "grok-beta"
+                                                      "together"
+                                                    ? "meta-llama/Llama-3-70b-chat-hf"
                                                     : llxprtConfig.provider ===
-                                                        "minimax"
-                                                      ? MINIMAX_DEFAULT_MODEL
-                                                      : "model-name"
+                                                        "xai"
+                                                      ? "grok-beta"
+                                                      : llxprtConfig.provider ===
+                                                          "minimax"
+                                                        ? MINIMAX_DEFAULT_MODEL
+                                                        : "model-name"
                     }
                   />
                 )}

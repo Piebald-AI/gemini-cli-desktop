@@ -46,6 +46,10 @@ export const CHEAPER_INFERENCE_DEFAULT_MODEL = "gpt-5.4-mini";
 
 export const RUNCRATE_DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 
+// Routed model: each request goes to the cheapest enabled model that can
+// handle it, with automatic fallback. Pinned model ids come from /v1/models.
+export const STANDARDCOMPUTE_DEFAULT_MODEL = "StandardCompute";
+
 export const MORSE_DEFAULT_MODEL = "z-ai/glm-5.3-flash-uncensored";
 
 export const MINIMAX_ENDPOINTS: Record<
@@ -89,7 +93,7 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     name: "Anthropic (Claude)",
     description: "Claude models for advanced reasoning and coding",
     requiresBaseUrl: false,
-    defaultModel: "claude-4-5-sonnet-20250929",
+    defaultModel: "claude-sonnet-5-5",
     apiKeyFormat: /^sk-ant-/,
     apiKeyPrefix: "sk-ant-",
     getApiKeyUrl: "https://console.anthropic.com/settings/keys",
@@ -169,6 +173,16 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     defaultModel: RUNCRATE_DEFAULT_MODEL,
     supportsModelFetch: true,
     getApiKeyUrl: "https://runcrate.ai/dashboard/api-keys",
+  },
+  standardcompute: {
+    name: "Standard Compute (Multi-provider)",
+    description:
+      "OpenAI-compatible gateway that routes each request to a suitable model",
+    requiresBaseUrl: true,
+    defaultBaseUrl: "https://api.stdcmpt.com/v1",
+    defaultModel: STANDARDCOMPUTE_DEFAULT_MODEL,
+    supportsModelFetch: true,
+    getApiKeyUrl: "https://standardcompute.com",
   },
   morse: {
     name: "Morse (Uncensored + private)",
@@ -296,7 +310,7 @@ export function getAllProviders(): ProviderName[] {
  * Model placeholders for different providers (used in UI)
  */
 export const MODEL_PLACEHOLDERS: Record<string, string> = {
-  anthropic: "claude-sonnet-4-5-20250929",
+  anthropic: "claude-sonnet-5-5",
   openai: "gpt-5",
   openrouter: "anthropic/claude-sonnet-4-5",
   requesty: "openai/gpt-4o-mini",
@@ -305,6 +319,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   atlascloud: ATLASCLOUD_DEFAULT_MODEL,
   cheaperinference: CHEAPER_INFERENCE_DEFAULT_MODEL,
   runcrate: RUNCRATE_DEFAULT_MODEL,
+  standardcompute: STANDARDCOMPUTE_DEFAULT_MODEL,
   morse: MORSE_DEFAULT_MODEL,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
