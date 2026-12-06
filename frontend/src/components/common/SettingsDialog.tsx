@@ -60,6 +60,7 @@ import {
   API_ROUTE_DEFAULT_MODEL,
   CHEAPER_INFERENCE_DEFAULT_MODEL,
   STANDARDCOMPUTE_DEFAULT_MODEL,
+  IMPACT_RELAY_DEFAULT_MODEL,
   supportsModelFetch,
 } from "@/utils/providerConfig";
 
@@ -808,6 +809,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://api.stdcmpt.com/v1";
                       updates.model = STANDARDCOMPUTE_DEFAULT_MODEL;
                       onModelChange?.(STANDARDCOMPUTE_DEFAULT_MODEL);
+                    } else if (value === "impactrelay") {
+                      updates.baseUrl = "https://api.impact-relay.com/v1";
+                      updates.model = IMPACT_RELAY_DEFAULT_MODEL;
+                      onModelChange?.(IMPACT_RELAY_DEFAULT_MODEL);
                     } else if (
                       [
                         "anthropic",
@@ -859,6 +864,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="standardcompute">
                       Standard Compute (Multi-provider)
+                    </SelectItem>
+                    <SelectItem value="impactrelay">
+                      Impact Relay (Multi-provider)
                     </SelectItem>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
@@ -1094,22 +1102,26 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                         : llxprtConfig.provider ===
                                             "standardcompute"
                                           ? MODEL_PLACEHOLDERS.standardcompute
-                                          : llxprtConfig.provider === "gemini"
-                                            ? MODEL_PLACEHOLDERS.gemini
-                                            : llxprtConfig.provider === "qwen"
-                                              ? "qwen-max"
-                                              : llxprtConfig.provider === "groq"
-                                                ? "llama-3.3-70b-versatile"
+                                          : llxprtConfig.provider ===
+                                              "impactrelay"
+                                            ? MODEL_PLACEHOLDERS.impactrelay
+                                            : llxprtConfig.provider === "gemini"
+                                              ? MODEL_PLACEHOLDERS.gemini
+                                              : llxprtConfig.provider === "qwen"
+                                                ? "qwen-max"
                                                 : llxprtConfig.provider ===
-                                                    "together"
-                                                  ? "meta-llama/Llama-3-70b-chat-hf"
+                                                    "groq"
+                                                  ? "llama-3.3-70b-versatile"
                                                   : llxprtConfig.provider ===
-                                                      "xai"
-                                                    ? "grok-beta"
+                                                      "together"
+                                                    ? "meta-llama/Llama-3-70b-chat-hf"
                                                     : llxprtConfig.provider ===
-                                                        "minimax"
-                                                      ? MINIMAX_DEFAULT_MODEL
-                                                      : "model-name"
+                                                        "xai"
+                                                      ? "grok-beta"
+                                                      : llxprtConfig.provider ===
+                                                          "minimax"
+                                                        ? MINIMAX_DEFAULT_MODEL
+                                                        : "model-name"
                     }
                   />
                 )}

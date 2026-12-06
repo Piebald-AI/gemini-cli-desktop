@@ -7,6 +7,7 @@ import {
 import {
   API_ROUTE_DEFAULT_MODEL,
   getMiniMaxEndpoint,
+  IMPACT_RELAY_DEFAULT_MODEL,
   MINIMAX_DEFAULT_MODEL,
   STANDARDCOMPUTE_DEFAULT_MODEL,
 } from "./providerConfig";
@@ -99,6 +100,10 @@ export const llxprtProviderDefaults: Record<
   standardcompute: {
     baseUrl: "https://api.stdcmpt.com/v1",
     modelPlaceholder: STANDARDCOMPUTE_DEFAULT_MODEL,
+  },
+  impactrelay: {
+    baseUrl: "https://api.impact-relay.com/v1",
+    modelPlaceholder: IMPACT_RELAY_DEFAULT_MODEL,
   },
   gemini: {
     baseUrl: "",

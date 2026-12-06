@@ -128,7 +128,7 @@ impl SessionEnvironment {
                 }
             }
             "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
-            | "cheaperinference" | "runcrate" | "standardcompute" => {
+            | "cheaperinference" | "runcrate" | "standardcompute" | "impactrelay" => {
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -261,6 +261,7 @@ impl LLxprtConfig {
             .or(match self.provider.as_str() {
                 "runcrate" => Some("https://api.runcrate.ai/v1"),
                 "standardcompute" => Some("https://api.stdcmpt.com/v1"),
+                "impactrelay" => Some("https://api.impact-relay.com/v1"),
                 _ => None,
             })
     }
@@ -316,7 +317,7 @@ fn llxprt_command(config: &LLxprtConfig) -> Command {
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
         "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
-        | "cheaperinference" | "runcrate" | "standardcompute" => "openai",
+        | "cheaperinference" | "runcrate" | "standardcompute" | "impactrelay" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -2811,6 +2812,53 @@ mod tests {
             assert_eq!(
                 env.var("OPENAI_BASE_URL"),
                 Some("https://api.stdcmpt.com/v1")
+            );
+        }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_impactrelay_with_base_url() {
+        let key_var = "OPENAI_API_KEY";
+        let url_var = "OPENAI_BASE_URL";
+        unsafe {
+            std::env::remove_var(key_var);
+        }
+        unsafe {
+            std::env::remove_var(url_var);
+        }
+
+        let config = LLxprtConfig {
+            provider: "impactrelay".to_string(),
+            api_key: "impactrelay-test-key".to_string(),
+            model: "claude-sonnet-5-5".to_string(),
+            base_url: Some("https://api.impact-relay.com/v1".to_string()),
+        };
+
+        assert_eq!(llxprt_provider_name(&config), "openai");
+
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var(key_var), Some("impactrelay-test-key"));
+        assert_eq!(env.var(url_var), Some("https://api.impact-relay.com/v1"));
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var(key_var).is_err());
+        assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_impactrelay_defaults_to_its_endpoint() {
+        for base_url in [None, Some("   ".to_string())] {
+            let config = LLxprtConfig {
+                provider: "impactrelay".to_string(),
+                api_key: "impactrelay-test-key".to_string(),
+                model: "claude-sonnet-5-5".to_string(),
+                base_url,
+            };
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(
+                env.var("OPENAI_BASE_URL"),
+                Some("https://api.impact-relay.com/v1")
             );
         }
     }
