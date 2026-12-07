@@ -7,6 +7,8 @@ import {
 import {
   API_ROUTE_DEFAULT_MODEL,
   getMiniMaxEndpoint,
+  LITELLM_DEFAULT_BASE_URL,
+  LITELLM_MODEL_PLACEHOLDER,
   MINIMAX_DEFAULT_MODEL,
   STANDARDCOMPUTE_DEFAULT_MODEL,
 } from "./providerConfig";
@@ -103,6 +105,10 @@ export const llxprtProviderDefaults: Record<
   morse: {
     baseUrl: "https://inference.trymorse.ai/v1",
     modelPlaceholder: "z-ai/glm-5.3-flash-uncensored",
+  },
+  litellm: {
+    baseUrl: LITELLM_DEFAULT_BASE_URL,
+    modelPlaceholder: LITELLM_MODEL_PLACEHOLDER,
   },
   gemini: {
     baseUrl: "",

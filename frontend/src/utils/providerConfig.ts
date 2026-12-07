@@ -52,6 +52,11 @@ export const STANDARDCOMPUTE_DEFAULT_MODEL = "StandardCompute";
 
 export const MORSE_DEFAULT_MODEL = "z-ai/glm-5.3-flash-uncensored";
 
+/** A LiteLLM proxy is self-hosted; `litellm --config` listens on port 4000. */
+export const LITELLM_DEFAULT_BASE_URL = "http://localhost:4000/v1";
+/** Model names are the aliases the proxy's operator configured. */
+export const LITELLM_MODEL_PLACEHOLDER = "model alias from your proxy";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -194,6 +199,16 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     supportsModelFetch: true,
     getApiKeyUrl: "https://console.trymorse.ai",
   },
+  litellm: {
+    name: "LiteLLM (Self-hosted proxy)",
+    description:
+      "Your LiteLLM proxy, routing to the providers its config lists",
+    requiresBaseUrl: true,
+    defaultBaseUrl: LITELLM_DEFAULT_BASE_URL,
+    // The proxy's aliases differ per deployment; Fetch Models lists them.
+    defaultModel: "",
+    supportsModelFetch: true,
+  },
   gemini: {
     name: "Google Gemini",
     description: "Gemini models from Google AI",
@@ -321,6 +336,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   runcrate: RUNCRATE_DEFAULT_MODEL,
   standardcompute: STANDARDCOMPUTE_DEFAULT_MODEL,
   morse: MORSE_DEFAULT_MODEL,
+  litellm: LITELLM_MODEL_PLACEHOLDER,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",
