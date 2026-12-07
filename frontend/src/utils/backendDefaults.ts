@@ -10,6 +10,7 @@ import {
   LITELLM_DEFAULT_BASE_URL,
   LITELLM_MODEL_PLACEHOLDER,
   MINIMAX_DEFAULT_MODEL,
+  STANDARDCOMPUTE_DEFAULT_MODEL,
 } from "./providerConfig";
 
 export const defaultGeminiConfig: GeminiConfig = {
@@ -41,7 +42,7 @@ export const defaultLLxprtConfig: LLxprtConfig = {
   type: "llxprt",
   provider: "anthropic",
   apiKey: "",
-  model: "claude-3-5-sonnet-20241022",
+  model: "claude-sonnet-5-5",
   baseUrl: "",
 };
 
@@ -63,7 +64,7 @@ export const llxprtProviderDefaults: Record<
 > = {
   anthropic: {
     baseUrl: "",
-    modelPlaceholder: "claude-3-5-sonnet-20241022",
+    modelPlaceholder: "claude-sonnet-5-5",
   },
   openai: {
     baseUrl: "",
@@ -96,6 +97,14 @@ export const llxprtProviderDefaults: Record<
   runcrate: {
     baseUrl: "https://api.runcrate.ai/v1",
     modelPlaceholder: "deepseek-ai/DeepSeek-V4.1-Flash",
+  },
+  standardcompute: {
+    baseUrl: "https://api.stdcmpt.com/v1",
+    modelPlaceholder: STANDARDCOMPUTE_DEFAULT_MODEL,
+  },
+  morse: {
+    baseUrl: "https://inference.trymorse.ai/v1",
+    modelPlaceholder: "z-ai/glm-5.3-flash-uncensored",
   },
   litellm: {
     baseUrl: LITELLM_DEFAULT_BASE_URL,
