@@ -50,6 +50,8 @@ export const RUNCRATE_DEFAULT_MODEL = "deepseek-ai/DeepSeek-V4.1-Flash";
 // handle it, with automatic fallback. Pinned model ids come from /v1/models.
 export const STANDARDCOMPUTE_DEFAULT_MODEL = "StandardCompute";
 
+export const MORSE_DEFAULT_MODEL = "z-ai/glm-5.3-flash-uncensored";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -182,6 +184,16 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     supportsModelFetch: true,
     getApiKeyUrl: "https://standardcompute.com",
   },
+  morse: {
+    name: "Morse (Uncensored + private)",
+    description:
+      "Private OpenAI-compatible API with uncensored and standard open-weight models",
+    requiresBaseUrl: true,
+    defaultBaseUrl: "https://inference.trymorse.ai/v1",
+    defaultModel: MORSE_DEFAULT_MODEL,
+    supportsModelFetch: true,
+    getApiKeyUrl: "https://console.trymorse.ai",
+  },
   gemini: {
     name: "Google Gemini",
     description: "Gemini models from Google AI",
@@ -308,6 +320,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   cheaperinference: CHEAPER_INFERENCE_DEFAULT_MODEL,
   runcrate: RUNCRATE_DEFAULT_MODEL,
   standardcompute: STANDARDCOMPUTE_DEFAULT_MODEL,
+  morse: MORSE_DEFAULT_MODEL,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",

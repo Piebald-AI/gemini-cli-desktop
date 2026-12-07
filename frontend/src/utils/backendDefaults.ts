@@ -100,6 +100,10 @@ export const llxprtProviderDefaults: Record<
     baseUrl: "https://api.stdcmpt.com/v1",
     modelPlaceholder: STANDARDCOMPUTE_DEFAULT_MODEL,
   },
+  morse: {
+    baseUrl: "https://inference.trymorse.ai/v1",
+    modelPlaceholder: "z-ai/glm-5.3-flash-uncensored",
+  },
   gemini: {
     baseUrl: "",
     modelPlaceholder: "gemini-3.1-pro-preview",
