@@ -7,7 +7,7 @@
 
 import type { LLxprtApiFormat, LLxprtRegion } from "../types/backend";
 
-export const MINIMAX_MODELS = ["MiniMax-M3.1-Flash", "MiniMax-M3"] as const;
+export const MINIMAX_MODELS = ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"] as const;
 export const MINIMAX_DEFAULT_MODEL = MINIMAX_MODELS[0];
 
 const OPENROUTER_MINIMAX_MODELS = [
