@@ -272,7 +272,7 @@ function harness({ saved, web = true, catalog = [] } = {}) {
   };
 }
 
-test("fresh MiniMax selection offers Flash first and M3; all regions/protocols reach serialized requests", async () => {
+test("fresh MiniMax selection offers Flash first, M4 and M3; all regions/protocols reach serialized requests", async () => {
   for (const web of [true, false]) {
     for (const region of ["global", "cn"]) {
       for (const apiFormat of ["openai", "anthropic"]) {
@@ -285,7 +285,7 @@ test("fresh MiniMax selection offers Flash first and M3; all regions/protocols r
         );
         assert.deepEqual(
           list.props.children.map((node) => node.props.value),
-          ["MiniMax-M3.1-Flash", "MiniMax-M3"]
+          ["MiniMax-M3.1-Flash", "MiniMax-M4", "MiniMax-M3"]
         );
         const [request, message] = await app.send();
         const config = request.body.llxprtConfig;
@@ -318,8 +318,13 @@ test("fresh MiniMax selection offers Flash first and M3; all regions/protocols r
   }
 });
 
-test("saved M3, legacy and custom IDs survive loading, settings and request serialization", async () => {
-  for (const model of ["MiniMax-M3", "MiniMax-M2.7", "custom-minimax-model"]) {
+test("saved M4, M3, legacy and custom IDs survive loading, settings and request serialization", async () => {
+  for (const model of [
+    "MiniMax-M4",
+    "MiniMax-M3",
+    "MiniMax-M2.7",
+    "custom-minimax-model",
+  ]) {
     const app = harness({
       saved: {
         selectedBackend: "llxprt",
