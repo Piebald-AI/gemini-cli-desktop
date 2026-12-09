@@ -319,7 +319,12 @@ test("fresh MiniMax selection offers Flash first, M4 and M3; all regions/protoco
 });
 
 test("saved M4, M3, legacy and custom IDs survive loading, settings and request serialization", async () => {
-  for (const model of ["MiniMax-M4", "MiniMax-M3", "MiniMax-M2.7", "custom-minimax-model"]) {
+  for (const model of [
+    "MiniMax-M4",
+    "MiniMax-M3",
+    "MiniMax-M2.7",
+    "custom-minimax-model",
+  ]) {
     const app = harness({
       saved: {
         selectedBackend: "llxprt",
