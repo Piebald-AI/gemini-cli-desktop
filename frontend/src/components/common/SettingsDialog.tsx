@@ -71,6 +71,10 @@ import {
   liteLLMChatModels,
   liteLLMProxyRoot,
 } from "@/utils/litellmModels";
+import {
+  insecureEndpointWarning,
+  isInsecureEndpoint,
+} from "@/utils/endpointSecurity";
 
 interface ProviderModel {
   id: string;
@@ -190,7 +194,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     // Check cache first. Entries only match the exact API key they were
     // fetched with.
     // Every LiteLLM proxy serves its own aliases, so cache per proxy
-    const liteLLMBaseUrl = llxprtConfig.baseUrl || LITELLM_DEFAULT_BASE_URL;
+    const liteLLMBaseUrl =
+      llxprtConfig.baseUrl.trim() || LITELLM_DEFAULT_BASE_URL;
     const cacheKey = isLiteLLM
       ? `litellm:${liteLLMProxyRoot(liteLLMBaseUrl)}`
       : llxprtConfig.provider;
@@ -218,6 +223,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
       let response: Response;
       if (isLiteLLM) {
+        // Warn, but still send: a LAN server over HTTP may be deliberate
+        if (llxprtConfig.apiKey && isInsecureEndpoint(liteLLMBaseUrl)) {
+          toast.warning(insecureEndpointWarning(providerLabel));
+        }
         response = await fetchLiteLLMCatalogue(
           liteLLMBaseUrl,
           llxprtConfig.apiKey,
