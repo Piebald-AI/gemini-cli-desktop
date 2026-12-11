@@ -113,9 +113,14 @@ impl SessionEnvironment {
 
         let base_url = config.effective_base_url();
 
-        // Reject command syntax before the launch code passes the URL as a quoted argument.
-        if let Some(c) = base_url.and_then(unsupported_llxprt_url_char) {
+        // Reject command syntax before the launch code passes the URL and
+        // model as quoted arguments. Model ids come from the user or from a
+        // proxy's alias list, so neither is trusted.
+        if let Some(c) = base_url.and_then(unsupported_llxprt_arg_char) {
             anyhow::bail!("Base URL contains an unsupported character: {c:?}");
+        }
+        if let Some(c) = unsupported_llxprt_arg_char(&config.model) {
+            anyhow::bail!("Model contains an unsupported character: {c:?}");
         }
 
         let mut push = |name: &str, value: &str| {
@@ -275,34 +280,43 @@ impl LLxprtConfig {
 }
 
 /// Reject command syntax and characters that could break Windows argument quoting.
-fn unsupported_llxprt_url_char(value: &str) -> Option<char> {
+fn unsupported_llxprt_arg_char(value: &str) -> Option<char> {
     value
         .chars()
         .find(|&c| c.is_whitespace() || c.is_control() || "`$&|;<>()\"\\^!*?{}".contains(c))
 }
 
 #[cfg(not(windows))]
-fn quote_llxprt_base_url(url: &str) -> String {
-    format!("'{}'", url.replace('\'', "'\\''"))
+fn quote_sh_arg(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
-/// Builds the command after `setup_llxprt` has validated the effective URL.
+/// Builds the command after `setup_llxprt` has validated the effective URL
+/// and the model. Both are also passed quoted, so neither is parsed as shell
+/// syntax even if validation is bypassed.
 fn llxprt_command(config: &LLxprtConfig) -> Command {
     let provider = llxprt_provider_name(config);
-    let model = &config.model;
-    let mut args = format!("llxprt --experimental-acp --provider {provider} --model {model}");
+    let mut args = format!("llxprt --experimental-acp --provider {provider}");
+    // An empty model would otherwise swallow the next flag as its value.
+    let model = Some(config.model.as_str()).filter(|model| !model.is_empty());
     let base_url = config.effective_base_url();
 
     #[cfg(windows)]
     {
         let mut command = Command::new("cmd.exe");
         command.args(["/D", "/V:OFF", "/C"]);
+        // cmd expands each reference once and leaves percent signs and other
+        // metacharacters in the value intact. Keep delayed expansion off and
+        // avoid CALL reparsing.
+        let mut pass = |flag: &str, var: &str, value: &str| {
+            command.env(var, value);
+            args.push_str(&format!(" {flag} \"%{var}%\""));
+        };
+        if let Some(model) = model {
+            pass("--model", "PIEBALD_LLXPRT_MODEL", model);
+        }
         if let Some(url) = base_url {
-            // cmd expands this reference once and leaves percent escapes in its
-            // value intact. Keep delayed expansion off and avoid CALL reparsing.
-            const URL_VAR: &str = "PIEBALD_LLXPRT_BASE_URL";
-            command.env(URL_VAR, url);
-            args.push_str(&format!(" --baseurl \"%{URL_VAR}%\""));
+            pass("--baseurl", "PIEBALD_LLXPRT_BASE_URL", url);
         }
         command.raw_arg(args);
         command.creation_flags(CREATE_NO_WINDOW);
@@ -311,9 +325,13 @@ fn llxprt_command(config: &LLxprtConfig) -> Command {
 
     #[cfg(not(windows))]
     {
+        if let Some(model) = model {
+            args.push_str(" --model ");
+            args.push_str(&quote_sh_arg(model));
+        }
         if let Some(url) = base_url {
             args.push_str(" --baseurl ");
-            args.push_str(&quote_llxprt_base_url(url));
+            args.push_str(&quote_sh_arg(url));
         }
         let mut command = Command::new("sh");
         command.args(["-lc", &args]);
@@ -2874,6 +2892,87 @@ mod tests {
             let output = command.output().await.unwrap();
             assert!(output.status.success(), "{:?}", output);
             assert_eq!(String::from_utf8(output.stdout).unwrap().trim_end(), url);
+        }
+    }
+
+    #[tokio::test]
+    async fn test_llxprt_command_passes_model_verbatim() {
+        let dir = tempfile::tempdir().unwrap();
+        #[cfg(windows)]
+        std::fs::write(dir.path().join("llxprt.cmd"), "@echo %~5\r\n").unwrap();
+
+        for (model, validated) in [
+            ("openai/gpt-4o", true),
+            ("gpt-4o:free", true),
+            ("team's-model", true),
+            ("chat%PATH%", true),
+            // Rejected by setup_llxprt; the quoting must hold on its own.
+            ("chat$(id)", false),
+            ("chat`id`", false),
+        ] {
+            let config = LLxprtConfig {
+                provider: "litellm".to_string(),
+                api_key: String::new(),
+                model: model.to_string(),
+                base_url: None,
+            };
+            assert_eq!(
+                SessionEnvironment::setup_llxprt(&config).is_ok(),
+                validated,
+                "{model}"
+            );
+
+            let command = llxprt_command(&config);
+            #[cfg(windows)]
+            let mut command = command;
+            #[cfg(not(windows))]
+            let mut command = {
+                let script = command
+                    .as_std()
+                    .get_args()
+                    .nth(1)
+                    .unwrap()
+                    .to_str()
+                    .unwrap();
+                let mut shell = Command::new("sh");
+                shell.args([
+                    "-c",
+                    &format!("llxprt() {{ printf '%s\\n' \"$5\"; }}; {script}"),
+                ]);
+                shell
+            };
+            command.current_dir(dir.path());
+
+            let output = command.output().await.unwrap();
+            assert!(output.status.success(), "{:?}", output);
+            assert_eq!(String::from_utf8(output.stdout).unwrap().trim_end(), model);
+        }
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_rejects_shell_syntax_in_model() {
+        for model in [
+            "chat$(id)",
+            "chat`id`",
+            "chat;id",
+            "chat&calc",
+            "chat|cat",
+            "chat>out",
+            "chat\"",
+            "chat^",
+            "chat model",
+            "chat\nid",
+        ] {
+            let config = LLxprtConfig {
+                provider: "litellm".to_string(),
+                api_key: String::new(),
+                model: model.to_string(),
+                base_url: None,
+            };
+            assert!(
+                SessionEnvironment::setup_llxprt(&config).is_err(),
+                "{model:?} should be rejected"
+            );
         }
     }
 
