@@ -61,6 +61,7 @@ import {
   API_ROUTE_DEFAULT_MODEL,
   CHEAPER_INFERENCE_DEFAULT_MODEL,
   STANDARDCOMPUTE_DEFAULT_MODEL,
+  getDefaultModel,
   supportsModelFetch,
 } from "@/utils/providerConfig";
 
@@ -790,9 +791,15 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.model = MINIMAX_DEFAULT_MODEL;
                       onModelChange?.(MINIMAX_DEFAULT_MODEL);
                     } else if (value === "openrouter") {
+                      const model = getDefaultModel("openrouter");
                       updates.baseUrl = "https://openrouter.ai/api/v1";
+                      updates.model = model;
+                      onModelChange?.(model);
                     } else if (value === "requesty") {
+                      const model = getDefaultModel("requesty");
                       updates.baseUrl = "https://router.requesty.ai/v1";
+                      updates.model = model;
+                      onModelChange?.(model);
                     } else if (value === "api-route") {
                       updates.baseUrl = "https://global.api-route.com/v1";
                       updates.model = API_ROUTE_DEFAULT_MODEL;

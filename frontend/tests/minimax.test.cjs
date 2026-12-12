@@ -427,6 +427,47 @@ test("OpenRouter picker filters ordinary MiniMax text suggestions and sends the 
   );
 });
 
+test("selecting OpenRouter or Requesty replaces the previous provider model", async () => {
+  const app = harness();
+  const { getDefaultModel } = app.load("utils/providerConfig.ts");
+  const previous = app.refresh().state.configs.llxprt.model;
+  assert.equal(previous, "claude-sonnet-5-5");
+
+  app.selectProvider("openrouter");
+  const openrouterModel = getDefaultModel("openrouter");
+  const openrouter = app.refresh().state.configs.llxprt;
+  assert.equal(openrouter.provider, "openrouter");
+  assert.equal(openrouter.baseUrl, "https://openrouter.ai/api/v1");
+  assert.equal(openrouter.apiKey, "");
+  assert.notEqual(openrouterModel, previous);
+  assert.equal(openrouter.model, openrouterModel);
+  const openrouterRequest = (await app.send()).at(-2);
+  assert.equal(openrouterRequest.body.model, openrouterModel);
+  assert.equal(openrouterRequest.body.llxprtConfig.provider, "openrouter");
+  assert.equal(openrouterRequest.body.llxprtConfig.model, openrouterModel);
+  assert.equal(
+    openrouterRequest.body.llxprtConfig.base_url,
+    "https://openrouter.ai/api/v1"
+  );
+
+  app.selectProvider("requesty");
+  const requestyModel = getDefaultModel("requesty");
+  const requesty = app.refresh().state.configs.llxprt;
+  assert.equal(requesty.provider, "requesty");
+  assert.equal(requesty.baseUrl, "https://router.requesty.ai/v1");
+  assert.equal(requesty.apiKey, "");
+  assert.notEqual(requestyModel, openrouterModel);
+  assert.equal(requesty.model, requestyModel);
+  const requestyRequest = (await app.send()).at(-2);
+  assert.equal(requestyRequest.body.model, requestyModel);
+  assert.equal(requestyRequest.body.llxprtConfig.provider, "requesty");
+  assert.equal(requestyRequest.body.llxprtConfig.model, requestyModel);
+  assert.equal(
+    requestyRequest.body.llxprtConfig.base_url,
+    "https://router.requesty.ai/v1"
+  );
+});
+
 test("other providers retain their model and custom endpoint requests are unchanged", async () => {
   const app = harness();
   app.update({ model: "explicit-other-model" });
