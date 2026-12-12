@@ -52,6 +52,8 @@ export const STANDARDCOMPUTE_DEFAULT_MODEL = "StandardCompute";
 
 export const MORSE_DEFAULT_MODEL = "z-ai/glm-5.3-flash-uncensored";
 
+export const ATLARA_DEFAULT_MODEL = "DeepSeek-V4.1-Flash";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -194,6 +196,16 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     supportsModelFetch: true,
     getApiKeyUrl: "https://console.trymorse.ai",
   },
+  atlara: {
+    name: "Atlara (Local-first, multi-provider)",
+    description:
+      "Local-first, OpenAI-compatible API with open models plus Claude, GPT and Gemini",
+    requiresBaseUrl: true,
+    defaultBaseUrl: "https://api.atlara.ai/v1",
+    defaultModel: ATLARA_DEFAULT_MODEL,
+    supportsModelFetch: true,
+    getApiKeyUrl: "https://cloud.atlara.ai",
+  },
   gemini: {
     name: "Google Gemini",
     description: "Gemini models from Google AI",
@@ -321,6 +333,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   runcrate: RUNCRATE_DEFAULT_MODEL,
   standardcompute: STANDARDCOMPUTE_DEFAULT_MODEL,
   morse: MORSE_DEFAULT_MODEL,
+  atlara: ATLARA_DEFAULT_MODEL,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",

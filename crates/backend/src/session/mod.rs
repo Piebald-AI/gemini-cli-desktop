@@ -128,7 +128,7 @@ impl SessionEnvironment {
                 }
             }
             "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
-            | "cheaperinference" | "runcrate" | "standardcompute" | "morse" => {
+            | "cheaperinference" | "runcrate" | "standardcompute" | "morse" | "atlara" => {
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -252,8 +252,9 @@ pub struct LLxprtConfig {
 
 impl LLxprtConfig {
     fn effective_base_url(&self) -> Option<&str> {
-        // Runcrate and Morse use LLxprt's OpenAI provider, so always supply an
-        // endpoint to keep their credentials away from the OpenAI default.
+        // Runcrate, Morse and Atlara use LLxprt's OpenAI provider, so always
+        // supply an endpoint to keep their credentials away from the OpenAI
+        // default.
         self.base_url
             .as_deref()
             .map(str::trim)
@@ -262,6 +263,7 @@ impl LLxprtConfig {
                 "runcrate" => Some("https://api.runcrate.ai/v1"),
                 "standardcompute" => Some("https://api.stdcmpt.com/v1"),
                 "morse" => Some("https://inference.trymorse.ai/v1"),
+                "atlara" => Some("https://api.atlara.ai/v1"),
                 _ => None,
             })
     }
@@ -317,7 +319,7 @@ fn llxprt_command(config: &LLxprtConfig) -> Command {
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
         "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
-        | "cheaperinference" | "runcrate" | "standardcompute" | "morse" => "openai",
+        | "cheaperinference" | "runcrate" | "standardcompute" | "morse" | "atlara" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -2947,6 +2949,54 @@ mod tests {
                 env.var("OPENAI_BASE_URL"),
                 Some("https://inference.trymorse.ai/v1")
             );
+        }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_atlara_with_base_url() {
+        let key_var = "OPENAI_API_KEY";
+        let url_var = "OPENAI_BASE_URL";
+        unsafe {
+            std::env::remove_var(key_var);
+        }
+        unsafe {
+            std::env::remove_var(url_var);
+        }
+
+        let config = LLxprtConfig {
+            provider: "atlara".to_string(),
+            api_key: "atlara-test".to_string(),
+            model: "DeepSeek-V4.1-Flash".to_string(),
+            base_url: Some("https://atlara-proxy.example.com/v1".to_string()),
+        };
+
+        assert_eq!(llxprt_provider_name(&config), "openai");
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var(key_var), Some("atlara-test"));
+        assert_eq!(
+            env.var(url_var),
+            Some("https://atlara-proxy.example.com/v1")
+        );
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var(key_var).is_err());
+        assert!(std::env::var(url_var).is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_atlara_defaults_to_atlara_endpoint() {
+        for base_url in [None, Some(String::new()), Some(" \t".to_string())] {
+            let config = LLxprtConfig {
+                provider: "atlara".to_string(),
+                api_key: "atlara-test".to_string(),
+                model: "DeepSeek-V4.1-Flash".to_string(),
+                base_url,
+            };
+
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_API_KEY"), Some("atlara-test"));
+            assert_eq!(env.var("OPENAI_BASE_URL"), Some("https://api.atlara.ai/v1"));
         }
     }
 
