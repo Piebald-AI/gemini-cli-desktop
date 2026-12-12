@@ -41,6 +41,7 @@ export type LLxprtProvider =
   | "runcrate"
   | "standardcompute"
   | "morse"
+  | "atlara"
   | "gemini"
   | "qwen"
   | "groq"
@@ -76,6 +77,7 @@ export function isLLxprtConfig(config: unknown): config is LLxprtConfig {
     "runcrate",
     "standardcompute",
     "morse",
+    "atlara",
     "gemini",
     "qwen",
     "groq",

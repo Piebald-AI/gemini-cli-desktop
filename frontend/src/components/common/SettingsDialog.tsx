@@ -56,6 +56,7 @@ import {
   ATLASCLOUD_DEFAULT_MODEL,
   RUNCRATE_DEFAULT_MODEL,
   MORSE_DEFAULT_MODEL,
+  ATLARA_DEFAULT_MODEL,
   MODEL_PLACEHOLDERS,
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
@@ -65,6 +66,7 @@ import {
 } from "@/utils/providerConfig";
 
 import { isAPIRouteChatModel } from "@/utils/apiRouteModels";
+import { isAtlaraChatModel } from "@/utils/atlaraModels";
 
 interface ProviderModel {
   id: string;
@@ -94,7 +96,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const minimaxApiFormat = llxprtConfig.apiFormat ?? "openai";
   const minimaxRegion = llxprtConfig.region ?? "global";
 
-  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud, Runcrate, Morse)
+  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud, Runcrate, Morse, Atlara)
   const [providerModels, setProviderModels] = useState<ProviderModel[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -151,6 +153,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     const isRuncrate = llxprtConfig.provider === "runcrate";
     const isStandardCompute = llxprtConfig.provider === "standardcompute";
     const isMorse = llxprtConfig.provider === "morse";
+    const isAtlara = llxprtConfig.provider === "atlara";
     const providerLabel = isRequesty
       ? "Requesty"
       : isOpper
@@ -167,7 +170,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   ? "Standard Compute"
                   : isMorse
                     ? "Morse"
-                    : "OpenRouter";
+                    : isAtlara
+                      ? "Atlara"
+                      : "OpenRouter";
 
     if (!llxprtConfig.apiKey) {
       toast.error(`Please enter your ${providerLabel} API key first`);
@@ -250,6 +255,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
           headers,
           signal: controller.signal,
         });
+      } else if (isAtlara) {
+        response = await fetch("https://api.atlara.ai/v1/models", {
+          headers,
+          signal: controller.signal,
+        });
       } else {
         response = await fetch("https://openrouter.ai/api/v1/models", {
           headers,
@@ -275,8 +285,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
       const data = await response.json();
       const catalogue = Array.isArray(data) ? data : data.data || [];
-      // API Route and Runcrate also list image/video/embedding models; only
-      // offer chat models here.
+      // API Route, Runcrate and Atlara also list image/video/embedding models;
+      // only offer chat models here.
       const modelArray = isAPIRoute
         ? catalogue.filter(isAPIRouteChatModel)
         : isRuncrate
@@ -285,7 +295,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 !Array.isArray(model.output_modalities) ||
                 model.output_modalities.includes("text")
             )
-          : catalogue;
+          : isAtlara
+            ? catalogue.filter(isAtlaraChatModel)
+            : catalogue;
 
       // Provider or API key changed while the request was in flight
       if (!isCurrentFetch()) {
@@ -821,6 +833,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://inference.trymorse.ai/v1";
                       updates.model = MORSE_DEFAULT_MODEL;
                       onModelChange?.(MORSE_DEFAULT_MODEL);
+                    } else if (value === "atlara") {
+                      updates.baseUrl = "https://api.atlara.ai/v1";
+                      updates.model = ATLARA_DEFAULT_MODEL;
+                      onModelChange?.(ATLARA_DEFAULT_MODEL);
                     } else if (
                       [
                         "anthropic",
@@ -875,6 +891,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="morse">
                       Morse (Uncensored + private)
+                    </SelectItem>
+                    <SelectItem value="atlara">
+                      Atlara (Local-first, multi-provider)
                     </SelectItem>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
@@ -1112,23 +1131,27 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                           ? MODEL_PLACEHOLDERS.standardcompute
                                           : llxprtConfig.provider === "morse"
                                             ? MODEL_PLACEHOLDERS.morse
-                                            : llxprtConfig.provider === "gemini"
-                                              ? MODEL_PLACEHOLDERS.gemini
-                                              : llxprtConfig.provider === "qwen"
-                                                ? "qwen-max"
+                                            : llxprtConfig.provider === "atlara"
+                                              ? MODEL_PLACEHOLDERS.atlara
+                                              : llxprtConfig.provider ===
+                                                  "gemini"
+                                                ? MODEL_PLACEHOLDERS.gemini
                                                 : llxprtConfig.provider ===
-                                                    "groq"
-                                                  ? "llama-3.3-70b-versatile"
+                                                    "qwen"
+                                                  ? "qwen-max"
                                                   : llxprtConfig.provider ===
-                                                      "together"
-                                                    ? "meta-llama/Llama-3-70b-chat-hf"
+                                                      "groq"
+                                                    ? "llama-3.3-70b-versatile"
                                                     : llxprtConfig.provider ===
-                                                        "xai"
-                                                      ? "grok-beta"
+                                                        "together"
+                                                      ? "meta-llama/Llama-3-70b-chat-hf"
                                                       : llxprtConfig.provider ===
-                                                          "minimax"
-                                                        ? MINIMAX_DEFAULT_MODEL
-                                                        : "model-name"
+                                                          "xai"
+                                                        ? "grok-beta"
+                                                        : llxprtConfig.provider ===
+                                                            "minimax"
+                                                          ? MINIMAX_DEFAULT_MODEL
+                                                          : "model-name"
                     }
                   />
                 )}

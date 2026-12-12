@@ -104,6 +104,10 @@ export const llxprtProviderDefaults: Record<
     baseUrl: "https://inference.trymorse.ai/v1",
     modelPlaceholder: "z-ai/glm-5.3-flash-uncensored",
   },
+  atlara: {
+    baseUrl: "https://api.atlara.ai/v1",
+    modelPlaceholder: "DeepSeek-V4.1-Flash",
+  },
   gemini: {
     baseUrl: "",
     modelPlaceholder: "gemini-3.1-pro-preview",
