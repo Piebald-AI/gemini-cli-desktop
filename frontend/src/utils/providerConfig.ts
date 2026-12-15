@@ -154,7 +154,7 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     defaultBaseUrl: "https://api.atlascloud.ai/v1",
     defaultModel: ATLASCLOUD_DEFAULT_MODEL,
     supportsModelFetch: true,
-    getApiKeyUrl: "https://console.atlascloud.ai/api-keys",
+    getApiKeyUrl: "https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=gemini-cli-desktop",
   },
   cheaperinference: {
     name: "Cheaper Inference (Multi-provider)",
