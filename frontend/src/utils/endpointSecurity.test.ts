@@ -31,6 +31,13 @@ test("endpoint is insecure only over non-HTTPS to a non-loopback host", () => {
   }
 });
 
+test("scheme-relative endpoints inherit the page transport", () => {
+  const url = "//llm.corp/v1";
+  assert.equal(isInsecureEndpoint(url, "http://app.corp/"), true);
+  assert.equal(isInsecureEndpoint(url, "https://app.corp/"), false);
+  assert.equal(isInsecureEndpoint("//localhost/v1", "http://app.corp/"), false);
+});
+
 test("insecure endpoint warning names the provider", () => {
   assert.match(insecureEndpointWarning("LiteLLM"), /^Your LiteLLM API key /);
 });

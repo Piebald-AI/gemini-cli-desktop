@@ -116,10 +116,14 @@ impl SessionEnvironment {
         // Reject command syntax before the launch code passes the URL and
         // model as quoted arguments. Model ids come from the user or from a
         // proxy's alias list, so neither is trusted.
-        if let Some(c) = base_url.and_then(unsupported_llxprt_arg_char) {
+        if let Some(c) = base_url.and_then(unsupported_llxprt_url_char) {
             anyhow::bail!("Base URL contains an unsupported character: {c:?}");
         }
-        if let Some(c) = unsupported_llxprt_arg_char(&config.model) {
+        if let Some(c) = config
+            .model
+            .chars()
+            .find(|&c| unsupported_llxprt_arg_char(c))
+        {
             anyhow::bail!("Model contains an unsupported character: {c:?}");
         }
 
@@ -280,10 +284,16 @@ impl LLxprtConfig {
 }
 
 /// Reject command syntax and characters that could break Windows argument quoting.
-fn unsupported_llxprt_arg_char(value: &str) -> Option<char> {
+fn unsupported_llxprt_arg_char(c: char) -> bool {
+    c.is_whitespace() || c.is_control() || "`$&|;<>()\"\\^*?{}".contains(c)
+}
+
+// Quoted model aliases can contain `!` with delayed expansion disabled.
+// Keep the stricter blacklist for base URLs.
+fn unsupported_llxprt_url_char(value: &str) -> Option<char> {
     value
         .chars()
-        .find(|&c| c.is_whitespace() || c.is_control() || "`$&|;<>()\"\\^!*?{}".contains(c))
+        .find(|&c| c == '!' || unsupported_llxprt_arg_char(c))
 }
 
 #[cfg(not(windows))]
@@ -2906,6 +2916,7 @@ mod tests {
             ("gpt-4o:free", true),
             ("team's-model", true),
             ("chat%PATH%", true),
+            ("chat!", true),
             // Rejected by setup_llxprt; the quoting must hold on its own.
             ("chat$(id)", false),
             ("chat`id`", false),
@@ -2981,6 +2992,7 @@ mod tests {
         for base_url in [
             "https://api.stdcmpt.com/v1&touch /tmp/sc",
             "https://api.stdcmpt.com/v1;id",
+            "https://api.stdcmpt.com/v1!",
             "https://$(id).example.com/v1",
             "https://api.stdcmpt.com/`id`",
             "https://api.stdcmpt.com/v1|cat",

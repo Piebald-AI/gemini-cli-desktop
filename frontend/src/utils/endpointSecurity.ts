@@ -3,10 +3,10 @@
  * text: any non-HTTPS scheme to a host that is not loopback. An unparseable
  * URL is not flagged; the request fails on its own.
  */
-export function isInsecureEndpoint(url: string): boolean {
+export function isInsecureEndpoint(url: string, pageBase?: string): boolean {
   let parsed: URL;
   try {
-    parsed = new URL(url.trim());
+    parsed = new URL(url.trim(), pageBase);
   } catch {
     return false;
   }

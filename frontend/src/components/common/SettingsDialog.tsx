@@ -224,7 +224,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       let response: Response;
       if (isLiteLLM) {
         // Warn, but still send: a LAN server over HTTP may be deliberate
-        if (llxprtConfig.apiKey && isInsecureEndpoint(liteLLMBaseUrl)) {
+        if (
+          llxprtConfig.apiKey &&
+          isInsecureEndpoint(liteLLMBaseUrl, document.baseURI)
+        ) {
           toast.warning(insecureEndpointWarning(providerLabel));
         }
         response = await fetchLiteLLMCatalogue(
