@@ -52,6 +52,9 @@ export const STANDARDCOMPUTE_DEFAULT_MODEL = "StandardCompute";
 
 export const MORSE_DEFAULT_MODEL = "z-ai/glm-5.3-flash-uncensored";
 
+// Hopscotch model ids are pinned provider/model pairs.
+export const HOPSCOTCH_DEFAULT_MODEL = "z-ai/glm-5.3";
+
 export const MINIMAX_ENDPOINTS: Record<
   LLxprtRegion,
   Record<LLxprtApiFormat, string>
@@ -194,6 +197,15 @@ export const PROVIDER_CONFIGS: Record<string, ProviderConfig> = {
     supportsModelFetch: true,
     getApiKeyUrl: "https://console.trymorse.ai",
   },
+  hopscotch: {
+    name: "Hopscotch (Multi-provider)",
+    description:
+      "OpenAI-compatible LLM router with 500+ models at provider rate-card prices",
+    requiresBaseUrl: true,
+    defaultBaseUrl: "https://api.hopscotchlabs.ai/v1",
+    defaultModel: HOPSCOTCH_DEFAULT_MODEL,
+    getApiKeyUrl: "https://platform.hopscotchlabs.ai/keys",
+  },
   gemini: {
     name: "Google Gemini",
     description: "Gemini models from Google AI",
@@ -321,6 +333,7 @@ export const MODEL_PLACEHOLDERS: Record<string, string> = {
   runcrate: RUNCRATE_DEFAULT_MODEL,
   standardcompute: STANDARDCOMPUTE_DEFAULT_MODEL,
   morse: MORSE_DEFAULT_MODEL,
+  hopscotch: HOPSCOTCH_DEFAULT_MODEL,
   gemini: "gemini-3.1-pro-preview",
   qwen: "qwen3-coder-plus",
   groq: "llama-3.3-70b-versatile",

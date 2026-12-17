@@ -104,6 +104,10 @@ export const llxprtProviderDefaults: Record<
     baseUrl: "https://inference.trymorse.ai/v1",
     modelPlaceholder: "z-ai/glm-5.3-flash-uncensored",
   },
+  hopscotch: {
+    baseUrl: "https://api.hopscotchlabs.ai/v1",
+    modelPlaceholder: "z-ai/glm-5.3",
+  },
   gemini: {
     baseUrl: "",
     modelPlaceholder: "gemini-3.1-pro-preview",

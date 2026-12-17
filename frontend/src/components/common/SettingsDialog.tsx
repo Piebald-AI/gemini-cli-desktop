@@ -56,6 +56,7 @@ import {
   ATLASCLOUD_DEFAULT_MODEL,
   RUNCRATE_DEFAULT_MODEL,
   MORSE_DEFAULT_MODEL,
+  HOPSCOTCH_DEFAULT_MODEL,
   MODEL_PLACEHOLDERS,
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
@@ -821,6 +822,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://inference.trymorse.ai/v1";
                       updates.model = MORSE_DEFAULT_MODEL;
                       onModelChange?.(MORSE_DEFAULT_MODEL);
+                    } else if (value === "hopscotch") {
+                      updates.baseUrl = "https://api.hopscotchlabs.ai/v1";
+                      updates.model = HOPSCOTCH_DEFAULT_MODEL;
+                      onModelChange?.(HOPSCOTCH_DEFAULT_MODEL);
                     } else if (
                       [
                         "anthropic",
@@ -875,6 +880,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     </SelectItem>
                     <SelectItem value="morse">
                       Morse (Uncensored + private)
+                    </SelectItem>
+                    <SelectItem value="hopscotch">
+                      Hopscotch (Multi-provider)
                     </SelectItem>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
@@ -1112,23 +1120,28 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                           ? MODEL_PLACEHOLDERS.standardcompute
                                           : llxprtConfig.provider === "morse"
                                             ? MODEL_PLACEHOLDERS.morse
-                                            : llxprtConfig.provider === "gemini"
-                                              ? MODEL_PLACEHOLDERS.gemini
-                                              : llxprtConfig.provider === "qwen"
-                                                ? "qwen-max"
+                                            : llxprtConfig.provider ===
+                                                "hopscotch"
+                                              ? MODEL_PLACEHOLDERS.hopscotch
+                                              : llxprtConfig.provider ===
+                                                  "gemini"
+                                                ? MODEL_PLACEHOLDERS.gemini
                                                 : llxprtConfig.provider ===
-                                                    "groq"
-                                                  ? "llama-3.3-70b-versatile"
+                                                    "qwen"
+                                                  ? "qwen-max"
                                                   : llxprtConfig.provider ===
-                                                      "together"
-                                                    ? "meta-llama/Llama-3-70b-chat-hf"
+                                                      "groq"
+                                                    ? "llama-3.3-70b-versatile"
                                                     : llxprtConfig.provider ===
-                                                        "xai"
-                                                      ? "grok-beta"
+                                                        "together"
+                                                      ? "meta-llama/Llama-3-70b-chat-hf"
                                                       : llxprtConfig.provider ===
-                                                          "minimax"
-                                                        ? MINIMAX_DEFAULT_MODEL
-                                                        : "model-name"
+                                                          "xai"
+                                                        ? "grok-beta"
+                                                        : llxprtConfig.provider ===
+                                                            "minimax"
+                                                          ? MINIMAX_DEFAULT_MODEL
+                                                          : "model-name"
                     }
                   />
                 )}
