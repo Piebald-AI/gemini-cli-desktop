@@ -71,6 +71,9 @@ pub(crate) struct SessionEnvironment {
 /// session's API key to an endpoint the user did not configure.
 const LLXPRT_ENDPOINT_VARS: [&str; 2] = ["OPENAI_BASE_URL", "ANTHROPIC_BASE_URL"];
 
+/// Where a local LiteLLM proxy listens when the user leaves the address empty.
+const LITELLM_DEFAULT_BASE_URL: &str = "http://localhost:4000/v1";
+
 impl SessionEnvironment {
     /// Applies the session-scoped environment to a child `Command`.
     ///
@@ -110,9 +113,18 @@ impl SessionEnvironment {
 
         let base_url = config.effective_base_url();
 
-        // Reject command syntax before the launch code passes the URL as a quoted argument.
+        // Reject command syntax before the launch code passes the URL and
+        // model as quoted arguments. Model ids come from the user or from a
+        // proxy's alias list, so neither is trusted.
         if let Some(c) = base_url.and_then(unsupported_llxprt_url_char) {
             anyhow::bail!("Base URL contains an unsupported character: {c:?}");
+        }
+        if let Some(c) = config
+            .model
+            .chars()
+            .find(|&c| unsupported_llxprt_arg_char(c))
+        {
+            anyhow::bail!("Model contains an unsupported character: {c:?}");
         }
 
         let mut push = |name: &str, value: &str| {
@@ -128,7 +140,9 @@ impl SessionEnvironment {
                 }
             }
             "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud"
-            | "cheaperinference" | "runcrate" | "standardcompute" | "morse" => {
+            | "cheaperinference" | "runcrate" | "standardcompute" | "morse" | "litellm" => {
+                // Set even when empty (a LiteLLM proxy without auth), so an
+                // inherited OpenAI key never reaches the configured endpoint.
                 push("OPENAI_API_KEY", &config.api_key);
                 if let Some(url) = base_url {
                     push("OPENAI_BASE_URL", url);
@@ -252,8 +266,9 @@ pub struct LLxprtConfig {
 
 impl LLxprtConfig {
     fn effective_base_url(&self) -> Option<&str> {
-        // Runcrate and Morse use LLxprt's OpenAI provider, so always supply an
-        // endpoint to keep their credentials away from the OpenAI default.
+        // Runcrate, Morse, and LiteLLM use LLxprt's OpenAI provider, so always supply an endpoint
+        // to keep their credentials away from the OpenAI default.
+        // A LiteLLM proxy is self-hosted; `litellm --config` listens on :4000.
         self.base_url
             .as_deref()
             .map(str::trim)
@@ -262,40 +277,56 @@ impl LLxprtConfig {
                 "runcrate" => Some("https://api.runcrate.ai/v1"),
                 "standardcompute" => Some("https://api.stdcmpt.com/v1"),
                 "morse" => Some("https://inference.trymorse.ai/v1"),
+                "litellm" => Some(LITELLM_DEFAULT_BASE_URL),
                 _ => None,
             })
     }
 }
 
 /// Reject command syntax and characters that could break Windows argument quoting.
+fn unsupported_llxprt_arg_char(c: char) -> bool {
+    c.is_whitespace() || c.is_control() || "`$&|;<>()\"\\^*?{}".contains(c)
+}
+
+// Quoted model aliases can contain `!` with delayed expansion disabled.
+// Keep the stricter blacklist for base URLs.
 fn unsupported_llxprt_url_char(value: &str) -> Option<char> {
     value
         .chars()
-        .find(|&c| c.is_whitespace() || c.is_control() || "`$&|;<>()\"\\^!*?{}".contains(c))
+        .find(|&c| c == '!' || unsupported_llxprt_arg_char(c))
 }
 
 #[cfg(not(windows))]
-fn quote_llxprt_base_url(url: &str) -> String {
-    format!("'{}'", url.replace('\'', "'\\''"))
+fn quote_sh_arg(value: &str) -> String {
+    format!("'{}'", value.replace('\'', "'\\''"))
 }
 
-/// Builds the command after `setup_llxprt` has validated the effective URL.
+/// Builds the command after `setup_llxprt` has validated the effective URL
+/// and the model. Both are also passed quoted, so neither is parsed as shell
+/// syntax even if validation is bypassed.
 fn llxprt_command(config: &LLxprtConfig) -> Command {
     let provider = llxprt_provider_name(config);
-    let model = &config.model;
-    let mut args = format!("llxprt --experimental-acp --provider {provider} --model {model}");
+    let mut args = format!("llxprt --experimental-acp --provider {provider}");
+    // An empty model would otherwise swallow the next flag as its value.
+    let model = Some(config.model.as_str()).filter(|model| !model.is_empty());
     let base_url = config.effective_base_url();
 
     #[cfg(windows)]
     {
         let mut command = Command::new("cmd.exe");
         command.args(["/D", "/V:OFF", "/C"]);
+        // cmd expands each reference once and leaves percent signs and other
+        // metacharacters in the value intact. Keep delayed expansion off and
+        // avoid CALL reparsing.
+        let mut pass = |flag: &str, var: &str, value: &str| {
+            command.env(var, value);
+            args.push_str(&format!(" {flag} \"%{var}%\""));
+        };
+        if let Some(model) = model {
+            pass("--model", "PIEBALD_LLXPRT_MODEL", model);
+        }
         if let Some(url) = base_url {
-            // cmd expands this reference once and leaves percent escapes in its
-            // value intact. Keep delayed expansion off and avoid CALL reparsing.
-            const URL_VAR: &str = "PIEBALD_LLXPRT_BASE_URL";
-            command.env(URL_VAR, url);
-            args.push_str(&format!(" --baseurl \"%{URL_VAR}%\""));
+            pass("--baseurl", "PIEBALD_LLXPRT_BASE_URL", url);
         }
         command.raw_arg(args);
         command.creation_flags(CREATE_NO_WINDOW);
@@ -304,9 +335,13 @@ fn llxprt_command(config: &LLxprtConfig) -> Command {
 
     #[cfg(not(windows))]
     {
+        if let Some(model) = model {
+            args.push_str(" --model ");
+            args.push_str(&quote_sh_arg(model));
+        }
         if let Some(url) = base_url {
             args.push_str(" --baseurl ");
-            args.push_str(&quote_llxprt_base_url(url));
+            args.push_str(&quote_sh_arg(url));
         }
         let mut command = Command::new("sh");
         command.args(["-lc", &args]);
@@ -317,7 +352,7 @@ fn llxprt_command(config: &LLxprtConfig) -> Command {
 fn llxprt_provider_name(config: &LLxprtConfig) -> &str {
     match config.provider.as_str() {
         "openrouter" | "minimax" | "requesty" | "opper" | "api-route" | "atlascloud"
-        | "cheaperinference" | "runcrate" | "standardcompute" | "morse" => "openai",
+        | "cheaperinference" | "runcrate" | "standardcompute" | "morse" | "litellm" => "openai",
         "minimax-anthropic" => "anthropic",
         provider => provider,
     }
@@ -2870,11 +2905,94 @@ mod tests {
         }
     }
 
+    #[tokio::test]
+    async fn test_llxprt_command_passes_model_verbatim() {
+        let dir = tempfile::tempdir().unwrap();
+        #[cfg(windows)]
+        std::fs::write(dir.path().join("llxprt.cmd"), "@echo %~5\r\n").unwrap();
+
+        for (model, validated) in [
+            ("openai/gpt-4o", true),
+            ("gpt-4o:free", true),
+            ("team's-model", true),
+            ("chat%PATH%", true),
+            ("chat!", true),
+            // Rejected by setup_llxprt; the quoting must hold on its own.
+            ("chat$(id)", false),
+            ("chat`id`", false),
+        ] {
+            let config = LLxprtConfig {
+                provider: "litellm".to_string(),
+                api_key: String::new(),
+                model: model.to_string(),
+                base_url: None,
+            };
+            assert_eq!(
+                SessionEnvironment::setup_llxprt(&config).is_ok(),
+                validated,
+                "{model}"
+            );
+
+            let command = llxprt_command(&config);
+            #[cfg(windows)]
+            let mut command = command;
+            #[cfg(not(windows))]
+            let mut command = {
+                let script = command
+                    .as_std()
+                    .get_args()
+                    .nth(1)
+                    .unwrap()
+                    .to_str()
+                    .unwrap();
+                let mut shell = Command::new("sh");
+                shell.args([
+                    "-c",
+                    &format!("llxprt() {{ printf '%s\\n' \"$5\"; }}; {script}"),
+                ]);
+                shell
+            };
+            command.current_dir(dir.path());
+
+            let output = command.output().await.unwrap();
+            assert!(output.status.success(), "{:?}", output);
+            assert_eq!(String::from_utf8(output.stdout).unwrap().trim_end(), model);
+        }
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_rejects_shell_syntax_in_model() {
+        for model in [
+            "chat$(id)",
+            "chat`id`",
+            "chat;id",
+            "chat&calc",
+            "chat|cat",
+            "chat>out",
+            "chat\"",
+            "chat^",
+            "chat model",
+            "chat\nid",
+        ] {
+            let config = LLxprtConfig {
+                provider: "litellm".to_string(),
+                api_key: String::new(),
+                model: model.to_string(),
+                base_url: None,
+            };
+            assert!(
+                SessionEnvironment::setup_llxprt(&config).is_err(),
+                "{model:?} should be rejected"
+            );
+        }
+    }
+
     #[test]
     fn test_session_environment_llxprt_rejects_shell_syntax_in_base_url() {
         for base_url in [
             "https://api.stdcmpt.com/v1&touch /tmp/sc",
             "https://api.stdcmpt.com/v1;id",
+            "https://api.stdcmpt.com/v1!",
             "https://$(id).example.com/v1",
             "https://api.stdcmpt.com/`id`",
             "https://api.stdcmpt.com/v1|cat",
@@ -2946,6 +3064,55 @@ mod tests {
             assert_eq!(
                 env.var("OPENAI_BASE_URL"),
                 Some("https://inference.trymorse.ai/v1")
+            );
+        }
+    }
+
+    #[test]
+    #[serial_test::serial]
+    fn test_session_environment_llxprt_litellm_with_base_url() {
+        let config = LLxprtConfig {
+            provider: "litellm".to_string(),
+            api_key: "sk-litellm-virtual".to_string(),
+            model: "claude-sonnet".to_string(),
+            base_url: Some(" https://litellm.internal.example.com/v1 ".to_string()),
+        };
+
+        assert_eq!(llxprt_provider_name(&config), "openai");
+        let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+        assert_eq!(env.var("OPENAI_API_KEY"), Some("sk-litellm-virtual"));
+        assert_eq!(
+            env.var("OPENAI_BASE_URL"),
+            Some("https://litellm.internal.example.com/v1")
+        );
+        assert_eq!(
+            config.effective_base_url(),
+            Some("https://litellm.internal.example.com/v1")
+        );
+
+        // Nothing may leak into the parent process environment.
+        assert!(std::env::var("OPENAI_API_KEY").is_err());
+        assert!(std::env::var("OPENAI_BASE_URL").is_err());
+    }
+
+    #[test]
+    fn test_session_environment_llxprt_litellm_defaults_to_local_proxy() {
+        for base_url in [None, Some(String::new()), Some("  ".to_string())] {
+            let config = LLxprtConfig {
+                provider: "litellm".to_string(),
+                api_key: String::new(),
+                model: "gpt-4.1-mini".to_string(),
+                base_url,
+            };
+
+            let env = SessionEnvironment::setup_llxprt(&config).unwrap();
+            assert_eq!(env.var("OPENAI_BASE_URL"), Some("http://localhost:4000/v1"));
+            // A proxy without auth gets an empty key, which also replaces any
+            // OPENAI_API_KEY the app inherited.
+            assert_eq!(env.var("OPENAI_API_KEY"), Some(""));
+            assert_eq!(
+                config.effective_base_url(),
+                Some("http://localhost:4000/v1")
             );
         }
     }
