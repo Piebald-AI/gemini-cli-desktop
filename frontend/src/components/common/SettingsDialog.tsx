@@ -196,9 +196,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     // Every LiteLLM proxy serves its own aliases, so cache per proxy
     const liteLLMBaseUrl =
       llxprtConfig.baseUrl.trim() || LITELLM_DEFAULT_BASE_URL;
-    const cacheKey = isLiteLLM
-      ? `litellm:${liteLLMProxyRoot(liteLLMBaseUrl)}`
-      : llxprtConfig.provider;
+    const proxyRoot = isLiteLLM ? liteLLMProxyRoot(liteLLMBaseUrl) : "";
+    const cacheKey = isLiteLLM ? `litellm:${proxyRoot}` : llxprtConfig.provider;
     const cached = modelCache[cacheKey];
     if (
       cached &&
@@ -226,7 +225,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         // Warn, but still send: a LAN server over HTTP may be deliberate
         if (
           llxprtConfig.apiKey &&
-          isInsecureEndpoint(liteLLMBaseUrl, document.baseURI)
+          isInsecureEndpoint(proxyRoot, document.baseURI)
         ) {
           toast.warning(insecureEndpointWarning(providerLabel));
         }
