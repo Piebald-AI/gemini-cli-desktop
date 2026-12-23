@@ -49,6 +49,7 @@ import {
   selectionUpdates,
 } from "@/providers/llxprt";
 import { fetchCatalogModels } from "@/providers/llxprt/catalog";
+import { baseUrlError, modelIdError } from "@/providers/llxprt/validation";
 import type { CatalogModel as ProviderModel } from "@/providers/llxprt/types";
 import {
   insecureEndpointWarning,
@@ -125,6 +126,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   const canFetchModels = llxprtProvider.catalog !== undefined;
   const apiKeyOptional = llxprtProvider.apiKey?.optional === true;
+  const typedModel = llxprtConfig.model.trim();
+  const modelProblem = typedModel ? modelIdError(typedModel) : undefined;
+  const typedBaseUrl = llxprtConfig.baseUrl.trim();
+  const baseUrlProblem =
+    llxprtProvider.editableBaseUrl && typedBaseUrl
+      ? baseUrlError(typedBaseUrl)
+      : undefined;
 
   // Fetch models from the provider API with enhanced error handling and caching
   const fetchProviderModels = useCallback(async () => {
@@ -856,6 +864,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     placeholder={llxprtProvider.modelPlaceholder}
                   />
                 )}
+                {modelProblem && (
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                    {modelProblem}
+                  </p>
+                )}
               </div>
 
               {llxprtProvider.suggestedModels && (
@@ -887,6 +900,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     }}
                     placeholder={llxprtProvider.baseUrlPlaceholder}
                   />
+                  {baseUrlProblem && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      {baseUrlProblem}
+                    </p>
+                  )}
                 </div>
               )}
 

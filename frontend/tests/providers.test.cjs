@@ -9,6 +9,60 @@ const { harness } = require("./support/uiHarness.cjs");
 const { load } = harness();
 const { LLXPRT_PROVIDERS, resolveConnection } = load("providers/llxprt");
 
+test("an unsafe or incomplete configuration never reaches the backend", async () => {
+  for (const changes of [
+    { model: "--yolo" },
+    { model: "gpt-4o; calc" },
+    { baseUrl: "https://llm.example/v1 && calc" },
+    { baseUrl: "" },
+  ]) {
+    const app = harness();
+    app.selectProvider("custom");
+    app.update({ model: "my-model", baseUrl: "https://llm.example/v1" });
+    app.update(changes);
+    const requests = await app.send();
+    assert.deepEqual(requests, [], JSON.stringify(changes));
+    assert.match(app.messages.at(-1).parts[0].text, /Error/);
+  }
+});
+
+test("settings explain an invalid model or base URL inline", () => {
+  const app = harness();
+  app.selectProvider("custom");
+  app.update({ model: "--yolo", baseUrl: "file:///etc/passwd" });
+  const errors = [];
+  const collect = (tree) => {
+    if (!tree || typeof tree !== "object") return;
+    if (Array.isArray(tree)) return tree.forEach(collect);
+    if (tree.type === "p" && /text-red/.test(tree.props.className)) {
+      errors.push(tree.props.children);
+    }
+    collect(tree.props?.children);
+  };
+  collect(app.settings());
+  assert.equal(errors.length, 2);
+});
+
+test("Fetch Models hides non-chat models and ids the CLI cannot launch", async () => {
+  const app = harness({
+    catalog: [
+      { id: "vendor/chat-model" },
+      { id: "gpt-image-1" },
+      { id: "text-embedding-3-small" },
+      { id: "vendor/voice", architecture: { output_modalities: ["audio"] } },
+      { id: "--yolo" },
+      { id: "evil; calc" },
+    ],
+  });
+  app.selectProvider("openrouter");
+  app.update({ apiKey: "test-key" });
+  const items = await app.fetchModels();
+  assert.deepEqual(
+    items.map((item) => item.props.value),
+    ["vendor/chat-model"]
+  );
+});
+
 for (const provider of LLXPRT_PROVIDERS) {
   test(`${provider.id}: selecting it in settings starts LLxprt with its connection`, async () => {
     const app = harness();

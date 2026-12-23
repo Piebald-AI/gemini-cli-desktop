@@ -12,6 +12,7 @@ import type {
   LLxprtProviderDefinition,
   ProviderCategory,
 } from "./types.ts";
+import { baseUrlError, modelIdError } from "./validation.ts";
 
 import anthropic from "./anthropic.ts";
 import apiRoute from "./api-route.ts";
@@ -113,18 +114,47 @@ export function resolveConnection(config: LLxprtConfig): LLxprtConnection {
   return { cliProvider: provider.cliProvider, baseUrl: baseUrl || undefined };
 }
 
-/** The `llxprt_config` sent to the backend to start a session. */
+/**
+ * Problems that keep a configuration from starting a session; empty when it
+ * can start. The backend repeats the security-relevant checks.
+ */
+export function configErrors(config: LLxprtConfig): string[] {
+  const provider = getLLxprtProvider(config.provider);
+  if (!provider) return [`Unknown LLxprt provider: ${config.provider}`];
+  const errors: string[] = [];
+  const model = config.model.trim();
+  if (model) {
+    const error = modelIdError(model);
+    if (error) errors.push(error);
+  }
+  const { baseUrl } = resolveConnection(config);
+  if (baseUrl) {
+    const error = baseUrlError(baseUrl);
+    if (error) errors.push(error);
+  } else if (provider.id !== provider.cliProvider) {
+    // The key would otherwise go to the CLI's default endpoint
+    errors.push(`Enter the base URL of your ${provider.name} endpoint.`);
+  }
+  return errors;
+}
+
+/**
+ * The `llxprt_config` sent to the backend to start a session. Throws if the
+ * configuration cannot start one.
+ */
 export function sessionConfig(config: LLxprtConfig): {
   provider: string;
   api_key: string;
   model: string;
   base_url?: string;
 } {
+  const [error] = configErrors(config);
+  if (error) throw new Error(error);
   const { cliProvider, baseUrl } = resolveConnection(config);
   return {
     provider: cliProvider,
     api_key: config.apiKey,
-    model: config.model,
+    model: config.model.trim(),
     base_url: baseUrl,
   };
 }

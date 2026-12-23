@@ -11,7 +11,9 @@
  * - `catalog`: entries every `fetch` answers with as `{ data: catalog }`
  * - `respond(url, init)`: custom fetch answer; overrides `catalog`
  *
- * Every `fetch` call is recorded in `fetches` as `{ url, headers }`.
+ * Every `fetch` call is recorded in `fetches` as `{ url, headers }`, every
+ * toast in `toasts`, and messages the send hook adds (such as errors) in
+ * `messages`.
  */
 const assert = require("node:assert/strict");
 const { existsSync, readFileSync } = require("node:fs");
@@ -39,6 +41,8 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
   const requests = [];
   const fetches = [];
   const toasts = [];
+  /** Messages the hook appends after the user's own, e.g. errors. */
+  const conversation = { messages: [] };
   const storage = new Map(
     saved ? [["backend-state", JSON.stringify(saved)]] : []
   );
@@ -277,7 +281,7 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
         selectedModel,
         isCliInstalled: true,
         updateConversation(_id, fn) {
-          fn({ messages: [] });
+          fn(conversation);
         },
         createNewConversation() {},
         setActiveConversation() {},
@@ -333,6 +337,7 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
     requests,
     fetches,
     toasts,
+    messages: conversation.messages,
     storage,
     flushTimers,
   };

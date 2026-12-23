@@ -2,6 +2,8 @@
  * Fetch Models: reads a provider's model list and turns it into picker
  * entries. Provider quirks come from the preset's `catalog` field.
  */
+import { isChatModel } from "./chatModels.ts";
+import { isValidModelId } from "./validation.ts";
 import type {
   CatalogEntry,
   CatalogModel,
@@ -38,7 +40,7 @@ export function isWellFormedEntry(entry: unknown): entry is CatalogEntry {
 
 /**
  * Turns a decoded catalogue into picker entries: well-formed, chat-only,
- * each id once, in the provider's preferred order.
+ * launchable ids, each once, in the provider's preferred order.
  */
 export function catalogModels(
   provider: LLxprtProviderDefinition,
@@ -49,8 +51,11 @@ export function catalogModels(
   const models: CatalogModel[] = [];
   for (const entry of (catalog.entries ?? defaultEntries)(body)) {
     if (!isWellFormedEntry(entry)) continue;
-    if (catalog.isChatModel && !catalog.isChatModel(entry)) continue;
     const id = (entry.id as string).trim();
+    // An id the backend would refuse to launch is not worth offering
+    if (!isValidModelId(id)) continue;
+    if (!isChatModel(entry)) continue;
+    if (catalog.isChatModel && !catalog.isChatModel(entry)) continue;
     if (seen.has(id)) continue;
     seen.add(id);
     models.push({

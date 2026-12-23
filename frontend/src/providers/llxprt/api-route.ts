@@ -2,24 +2,16 @@ import { defineProvider, type CatalogEntry } from "./types.ts";
 
 /**
  * API Route lists chat and generated-media models in one catalogue; its
- * `supported_endpoint_types` says which endpoints a model serves.
+ * `supported_endpoint_types` says which endpoints a model serves. Media
+ * names (`gpt-image-1`, `veo-3`) are caught by the generic chat filter.
  */
 export function isAPIRouteChatModel(entry: CatalogEntry): boolean {
   const endpoints = entry.supported_endpoint_types;
-  if (
+  return !(
     Array.isArray(endpoints) &&
     (!endpoints.includes("openai") ||
       endpoints.includes("image-generation") ||
       endpoints.includes("video-generation"))
-  ) {
-    return false;
-  }
-  const id = typeof entry.id === "string" ? entry.id : "";
-  const name = id.split("/").pop() ?? id;
-  return (
-    !/^(gpt-image|dall-e|imagen|nano-banana|sora|veo|seedance|flux)/i.test(
-      name
-    ) && !name.includes("image-preview")
   );
 }
 

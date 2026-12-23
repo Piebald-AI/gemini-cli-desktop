@@ -11,9 +11,7 @@ export default defineProvider({
   defaultModel: "deepseek-ai/DeepSeek-V4.1-Flash",
   modelPlaceholder: "deepseek-ai/DeepSeek-V4.1-Flash",
   apiKey: { url: "https://runcrate.ai/dashboard/api-keys" },
-  catalog: {
-    // The catalogue also lists image, video and embedding models
-    isChatModel: ({ output_modalities: outputs }) =>
-      !Array.isArray(outputs) || outputs.includes("text"),
-  },
+  // The catalogue also lists image, video and embedding models; the generic
+  // chat filter drops them by their `output_modalities`
+  catalog: {},
 });
