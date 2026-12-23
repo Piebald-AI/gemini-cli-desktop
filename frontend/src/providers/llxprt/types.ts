@@ -10,7 +10,7 @@ import type { LLxprtConfig } from "../../types/backend";
 /**
  * Providers the LLxprt CLI implements natively, i.e. the values it accepts
  * for `--provider`. The Rust backend allowlists exactly these names; keep
- * the two lists in sync (`LLXPRT_CLI_PROVIDERS` in `session/mod.rs`).
+ * the two lists in sync (`CLI_PROVIDERS` in `crates/backend/src/session/llxprt.rs`).
  */
 export const LLXPRT_CLI_PROVIDERS = [
   "anthropic",

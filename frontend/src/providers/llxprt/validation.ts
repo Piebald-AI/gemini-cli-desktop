@@ -3,7 +3,7 @@
  *
  * The model and base URL are passed to the CLI as arguments, through
  * `cmd.exe` on Windows and `sh` elsewhere. The backend quotes both and
- * enforces these same rules (`session/mod.rs`); checking here too lets the
+ * enforces these same rules (`crates/backend/src/session/llxprt.rs`); checking here too lets the
  * UI explain the problem and keeps unusable catalogue ids out of the picker.
  *
  * Both sides are allowlists rather than lists of dangerous characters, and
