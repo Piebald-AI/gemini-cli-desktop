@@ -4,9 +4,36 @@
  * a plain `/v1/models` list cannot, so only chat aliases reach the selector.
  */
 
-/** The proxy root: `/model/info` sits beside `/v1`, not under it. */
+/**
+ * The proxy root: `/model/info` sits beside `/v1`, not under it. Only the
+ * path loses `/v1`; the scheme, host, and port stay. A query or fragment is
+ * dropped, since appending a path after one would make a broken request
+ * URL. Input that does not parse alone (such as `//host/v1`) is trimmed as
+ * text.
+ */
 export function liteLLMProxyRoot(baseUrl: string): string {
-  return baseUrl.trim().replace(/\/+$/, "").replace(/\/v1$/, "");
+  const stripV1 = (path: string) =>
+    path.replace(/\/+$/, "").replace(/\/v1$/, "");
+  const trimmed = baseUrl.trim();
+  let url: URL;
+  try {
+    url = new URL(trimmed);
+  } catch {
+    return stripV1(trimmed);
+  }
+  // `localhost:4000/v1` parses with `localhost:` as its scheme
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    return stripV1(trimmed);
+  }
+  url.pathname = stripV1(url.pathname);
+  url.search = "";
+  url.hash = "";
+  return url.href.replace(/\/+$/, "");
+}
+
+/** The first URL the catalogue fetch requests. */
+export function liteLLMCatalogueUrl(baseUrl: string): string {
+  return `${liteLLMProxyRoot(baseUrl)}/model/info`;
 }
 
 /**
@@ -46,7 +73,7 @@ export async function fetchLiteLLMCatalogue(
     >,
     signal,
   };
-  const info = await fetchImpl(`${root}/model/info`, init);
+  const info = await fetchImpl(liteLLMCatalogueUrl(baseUrl), init);
   if ([401, 403, 404].includes(info.status)) {
     return fetchImpl(`${root}/v1/models`, init);
   }

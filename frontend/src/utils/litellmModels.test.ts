@@ -3,6 +3,7 @@ import test from "node:test";
 
 import {
   fetchLiteLLMCatalogue,
+  liteLLMCatalogueUrl,
   liteLLMChatModels,
   liteLLMProxyRoot,
 } from "./litellmModels.ts";
@@ -15,6 +16,26 @@ test("LiteLLM proxy root drops /v1 and trailing slashes", () => {
   assert.equal(
     liteLLMProxyRoot("https://llm.corp/litellm"),
     "https://llm.corp/litellm"
+  );
+});
+
+test("LiteLLM proxy root strips /v1 from the parsed path only", () => {
+  for (const [input, root] of [
+    ["http://10.0.0.5:4000/v1?team=a#x", "http://10.0.0.5:4000"],
+    ["https://llm.corp/litellm/v1/", "https://llm.corp/litellm"],
+    ["http://v1.corp/v1", "http://v1.corp"],
+    ["http://u:p@llm.corp/v1", "http://u:p@llm.corp"],
+    ["//llm.corp/v1", "//llm.corp"],
+    ["localhost:4000/v1", "localhost:4000"],
+  ]) {
+    assert.equal(liteLLMProxyRoot(input), root, input);
+  }
+});
+
+test("LiteLLM catalogue URL is the proxy root's /model/info", () => {
+  assert.equal(
+    liteLLMCatalogueUrl("http://10.0.0.5:4000/v1?team=a"),
+    "http://10.0.0.5:4000/model/info"
   );
 });
 

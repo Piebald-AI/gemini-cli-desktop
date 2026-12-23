@@ -68,6 +68,7 @@ import {
 import { isAPIRouteChatModel } from "@/utils/apiRouteModels";
 import {
   fetchLiteLLMCatalogue,
+  liteLLMCatalogueUrl,
   liteLLMChatModels,
   liteLLMProxyRoot,
 } from "@/utils/litellmModels";
@@ -179,8 +180,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   : isMorse
                     ? "Morse"
                     : isLiteLLM
-                  ? "LiteLLM"
-                  : "OpenRouter";
+                      ? "LiteLLM"
+                      : "OpenRouter";
 
     // A LiteLLM proxy without a master key takes requests without one
     if (!llxprtConfig.apiKey && !isLiteLLM) {
@@ -225,7 +226,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         // Warn, but still send: a LAN server over HTTP may be deliberate
         if (
           llxprtConfig.apiKey &&
-          isInsecureEndpoint(proxyRoot, document.baseURI)
+          isInsecureEndpoint(
+            liteLLMCatalogueUrl(liteLLMBaseUrl),
+            document.baseURI
+          )
         ) {
           toast.warning(insecureEndpointWarning(providerLabel));
         }
@@ -1164,14 +1168,17 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                           ? MODEL_PLACEHOLDERS.standardcompute
                                           : llxprtConfig.provider === "morse"
                                             ? MODEL_PLACEHOLDERS.morse
-                                            : llxprtConfig.provider === "litellm"
-                                          ? MODEL_PLACEHOLDERS.litellm
-                                          : llxprtConfig.provider === "gemini"
+                                            : llxprtConfig.provider ===
+                                                "litellm"
+                                              ? MODEL_PLACEHOLDERS.litellm
+                                              : llxprtConfig.provider ===
+                                                  "gemini"
                                                 ? MODEL_PLACEHOLDERS.gemini
-                                                : llxprtConfig.provider === "qwen"
+                                                : llxprtConfig.provider ===
+                                                    "qwen"
                                                   ? "qwen-max"
                                                   : llxprtConfig.provider ===
-                                                    "groq"
+                                                      "groq"
                                                     ? "llama-3.3-70b-versatile"
                                                     : llxprtConfig.provider ===
                                                         "together"
@@ -1206,11 +1213,21 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <Input
                     type="text"
                     value={llxprtConfig.baseUrl}
-                    onChange={(e) =>
-                      updateLLxprtConfig({
-                        baseUrl: e.target.value,
-                      })
-                    }
+                    onChange={(e) => {
+                      const baseUrl = e.target.value;
+                      // Aliases differ per proxy: drop the model when the
+                      // proxy changes, but not on edits within the same root
+                      const rootOf = (url: string) =>
+                        liteLLMProxyRoot(
+                          url.trim() || LITELLM_DEFAULT_BASE_URL
+                        );
+                      const proxyChanged =
+                        llxprtConfig.provider === "litellm" &&
+                        rootOf(baseUrl) !== rootOf(llxprtConfig.baseUrl);
+                      updateLLxprtConfig(
+                        proxyChanged ? { baseUrl, model: "" } : { baseUrl }
+                      );
+                    }}
                     placeholder={
                       llxprtConfig.provider === "litellm"
                         ? LITELLM_DEFAULT_BASE_URL
