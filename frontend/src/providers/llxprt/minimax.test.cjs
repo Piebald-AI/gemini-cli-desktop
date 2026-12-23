@@ -1,6 +1,6 @@
 const assert = require("node:assert/strict");
 const test = require("node:test");
-const { harness } = require("./support/uiHarness.cjs");
+const { harness } = require("../../../tests/support/uiHarness.cjs");
 
 test("fresh MiniMax selection offers Flash first and M3; all regions/protocols reach serialized requests", async () => {
   for (const web of [true, false]) {
@@ -23,7 +23,7 @@ test("fresh MiniMax selection offers Flash first and M3; all regions/protocols r
         assert.equal(config.model, "MiniMax-M3.1-Flash");
         assert.equal(
           config.provider,
-          apiFormat === "anthropic" ? "minimax-anthropic" : "minimax"
+          apiFormat === "anthropic" ? "anthropic" : "openai"
         );
         assert.equal(
           config.base_url,
@@ -106,15 +106,16 @@ test("OpenRouter picker filters ordinary MiniMax text suggestions and sends the 
     { id: "minimax/video-01", name: "Video" },
   ];
   const app = harness({ catalog: models });
-  const { filterProviderModels } = app.load("utils/providerConfig.ts");
-  assert.deepEqual(filterProviderModels("openrouter", models), [
+  const { arrangeOpenRouterModels } = app.load(
+    "providers/llxprt/openrouter.ts"
+  );
+  assert.deepEqual(arrangeOpenRouterModels(models), [
     models[3],
     models[2],
     models[0],
     models[6],
     models[7],
   ]);
-  assert.equal(filterProviderModels("custom", models), models);
   app.selectProvider("openrouter");
   app.update({ apiKey: "offline-test-key" });
   const fetchButton = app.find(
@@ -173,7 +174,7 @@ test("other providers retain their model and custom endpoint requests are unchan
   app.selectProvider("custom");
   app.update({ model: "my-model", baseUrl: "https://example.invalid/v1" });
   const [request] = await app.send();
-  assert.equal(request.body.llxprtConfig.provider, "custom");
+  assert.equal(request.body.llxprtConfig.provider, "openai");
   assert.equal(request.body.llxprtConfig.model, "my-model");
   assert.equal(
     request.body.llxprtConfig.base_url,

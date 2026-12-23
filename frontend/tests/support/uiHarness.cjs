@@ -289,8 +289,11 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
     await renderHook().handleSendMessage({ preventDefault() {} });
     return requests;
   };
+  /** Runs pending short timers, then lets the async work they start settle. */
   const flushTimers = async () => {
     for (const fn of timers.splice(0)) await fn();
+    // Fetches are fakes, so one macrotask drains every pending microtask
+    await new Promise((resolve) => setImmediate(resolve));
   };
   /** Clicks Fetch Models and returns the models the picker then offers. */
   const fetchModels = async () => {

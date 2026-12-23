@@ -6,7 +6,7 @@ import {
   liteLLMCatalogueUrl,
   liteLLMChatModels,
   liteLLMProxyRoot,
-} from "./litellmModels.ts";
+} from "./litellm.ts";
 
 test("LiteLLM proxy root drops /v1 and trailing slashes", () => {
   assert.equal(

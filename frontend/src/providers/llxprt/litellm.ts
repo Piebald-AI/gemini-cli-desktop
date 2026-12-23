@@ -3,6 +3,11 @@
  * `/model/info` says what each alias is (chat, embedding, image, ...), which
  * a plain `/v1/models` list cannot, so only chat aliases reach the selector.
  */
+import { authHeaders } from "./catalog.ts";
+import { defineProvider } from "./types.ts";
+
+/** `litellm --config` listens on port 4000. */
+export const LITELLM_DEFAULT_BASE_URL = "http://localhost:4000/v1";
 
 /**
  * The proxy root: `/model/info` sits beside `/v1`, not under it. Only the
@@ -66,16 +71,39 @@ export async function fetchLiteLLMCatalogue(
   fetchImpl: typeof fetch = fetch
 ): Promise<Response> {
   const root = liteLLMProxyRoot(baseUrl);
-  const init = {
-    headers: (apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) as Record<
-      string,
-      string
-    >,
-    signal,
-  };
+  const init = { headers: authHeaders(apiKey), signal };
   const info = await fetchImpl(liteLLMCatalogueUrl(baseUrl), init);
   if ([401, 403, 404].includes(info.status)) {
     return fetchImpl(`${root}/v1/models`, init);
   }
   return info;
 }
+
+/** Your LiteLLM proxy, routing to the providers its config lists. */
+export default defineProvider({
+  id: "litellm",
+  name: "LiteLLM",
+  tagline: "Self-hosted proxy",
+  category: "self-hosted",
+  cliProvider: "openai",
+  baseUrl: LITELLM_DEFAULT_BASE_URL,
+  editableBaseUrl: true,
+  baseUrlPlaceholder: LITELLM_DEFAULT_BASE_URL,
+  // Aliases differ per proxy: clear the previous provider's model so one is
+  // picked from Fetch Models
+  defaultModel: "",
+  modelPlaceholder: "model alias from your proxy",
+  apiKey: { optional: true },
+  catalog: {
+    request: ({ baseUrl, apiKey, signal }) =>
+      fetchLiteLLMCatalogue(baseUrl, apiKey, signal),
+    entries: liteLLMChatModels,
+    cachePerEndpoint: true,
+  },
+  // Drop the model when the proxy changes, but not on edits within one root
+  onBaseUrlChange(previous, next) {
+    const rootOf = (url: string) =>
+      liteLLMProxyRoot(url.trim() || LITELLM_DEFAULT_BASE_URL);
+    return rootOf(previous) === rootOf(next) ? {} : { model: "" };
+  },
+});

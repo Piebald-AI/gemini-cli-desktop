@@ -1,3 +1,5 @@
+import type { LLxprtProviderId } from "../providers/llxprt";
+
 // Backend type definitions
 export type BackendType = "gemini" | "qwen" | "llxprt";
 
@@ -28,27 +30,8 @@ export interface QwenConfig {
   yolo?: boolean;
 }
 
-// Provider names as union type for type safety
-export type LLxprtProvider =
-  | "anthropic"
-  | "openai"
-  | "openrouter"
-  | "requesty"
-  | "opper"
-  | "api-route"
-  | "atlascloud"
-  | "cheaperinference"
-  | "runcrate"
-  | "standardcompute"
-  | "morse"
-  | "litellm"
-  | "gemini"
-  | "qwen"
-  | "groq"
-  | "together"
-  | "xai"
-  | "minimax"
-  | "custom";
+// Preset ids come from the provider registry (src/providers/llxprt)
+export type LLxprtProvider = LLxprtProviderId;
 
 export type LLxprtApiFormat = "openai" | "anthropic";
 export type LLxprtRegion = "global" | "cn";
@@ -61,50 +44,6 @@ export interface LLxprtConfig {
   baseUrl: string;
   apiFormat?: LLxprtApiFormat;
   region?: LLxprtRegion;
-}
-
-// Type guard for LLxprtConfig
-export function isLLxprtConfig(config: unknown): config is LLxprtConfig {
-  const validProviders: LLxprtProvider[] = [
-    "anthropic",
-    "openai",
-    "openrouter",
-    "requesty",
-    "opper",
-    "api-route",
-    "atlascloud",
-    "cheaperinference",
-    "runcrate",
-    "standardcompute",
-    "morse",
-    "litellm",
-    "gemini",
-    "qwen",
-    "groq",
-    "together",
-    "xai",
-    "minimax",
-    "custom",
-  ];
-
-  const validApiFormats: LLxprtApiFormat[] = ["openai", "anthropic"];
-  const validRegions: LLxprtRegion[] = ["global", "cn"];
-
-  const apiFormat = (config as LLxprtConfig)?.apiFormat;
-  const region = (config as LLxprtConfig)?.region;
-
-  return (
-    typeof config === "object" &&
-    config !== null &&
-    (config as LLxprtConfig).type === "llxprt" &&
-    validProviders.includes((config as LLxprtConfig).provider) &&
-    typeof (config as LLxprtConfig).apiKey === "string" &&
-    typeof (config as LLxprtConfig).model === "string" &&
-    ((config as LLxprtConfig).baseUrl === undefined ||
-      typeof (config as LLxprtConfig).baseUrl === "string") &&
-    (apiFormat === undefined || validApiFormats.includes(apiFormat)) &&
-    (region === undefined || validRegions.includes(region))
-  );
 }
 
 // Type guard for GeminiConfig

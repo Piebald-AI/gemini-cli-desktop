@@ -17,7 +17,7 @@ import {
   LLxprtConfig,
 } from "../types/backend";
 import { defaultBackendState } from "../utils/backendDefaults";
-import { getMiniMaxEndpoint } from "../utils/providerConfig";
+import { isLLxprtProviderId, resolveConnection } from "../providers/llxprt";
 
 const BackendContext = createContext<BackendContextValue | undefined>(
   undefined
@@ -53,6 +53,10 @@ const loadFromStorage = (): BackendState => {
           },
         },
       };
+      // A provider removed from the registry falls back to the default
+      if (!isLLxprtProviderId(result.configs.llxprt.provider)) {
+        result.configs.llxprt = defaultBackendState.configs.llxprt;
+      }
       console.log("Merged backend state:", result);
       return result;
     }
@@ -241,16 +245,9 @@ export const BackendProvider: React.FC<BackendProviderProps> = ({
         }
       } else if (state.selectedBackend === "llxprt") {
         const llxprtConfig = state.configs.llxprt;
-        const baseUrl =
-          llxprtConfig.provider === "minimax"
-            ? getMiniMaxEndpoint(
-                llxprtConfig.region ?? "global",
-                llxprtConfig.apiFormat ?? "openai"
-              )
-            : llxprtConfig.baseUrl || undefined;
         return {
           api_key: llxprtConfig.apiKey,
-          base_url: baseUrl,
+          base_url: resolveConnection(llxprtConfig).baseUrl,
           model: llxprtConfig.model,
         };
       } else if (state.selectedBackend === "gemini") {
