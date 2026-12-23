@@ -2,7 +2,12 @@ import React, { useState, useCallback } from "react";
 import { api } from "../lib/api";
 import { Message, Conversation } from "../types";
 import { useBackend } from "../contexts/BackendContext";
-import { getMiniMaxEndpoint } from "../utils/providerConfig";
+import { toast } from "sonner";
+import {
+  insecureEndpointWarning,
+  isInsecureEndpoint,
+} from "../utils/endpointSecurity";
+import { getMiniMaxEndpoint, PROVIDER_CONFIGS } from "../utils/providerConfig";
 
 interface UseMessageHandlerProps {
   activeConversation: string | null;
@@ -192,6 +197,14 @@ export const useMessageHandler = ({
             model: llxprtCfg.model,
             base_url: baseUrl,
           };
+          // Warn, but still start: a LAN server over HTTP may be deliberate.
+          // An empty LiteLLM base URL falls back to the loopback default.
+          if (llxprtCfg.apiKey && baseUrl && isInsecureEndpoint(baseUrl)) {
+            const label = (
+              PROVIDER_CONFIGS[llxprtCfg.provider]?.name ?? llxprtCfg.provider
+            ).replace(/\s*\(.*\)$/, "");
+            toast.warning(insecureEndpointWarning(label));
+          }
           console.log(
             "🔍 [useMessageHandler] Setting llxprt_config for LLxprt:",
             llxprtConfig

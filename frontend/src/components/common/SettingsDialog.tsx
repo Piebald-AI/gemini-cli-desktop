@@ -56,6 +56,7 @@ import {
   ATLASCLOUD_DEFAULT_MODEL,
   RUNCRATE_DEFAULT_MODEL,
   MORSE_DEFAULT_MODEL,
+  LITELLM_DEFAULT_BASE_URL,
   MODEL_PLACEHOLDERS,
   OPPER_DEFAULT_MODEL,
   API_ROUTE_DEFAULT_MODEL,
@@ -65,6 +66,16 @@ import {
 } from "@/utils/providerConfig";
 
 import { isAPIRouteChatModel } from "@/utils/apiRouteModels";
+import {
+  fetchLiteLLMCatalogue,
+  liteLLMCatalogueUrl,
+  liteLLMChatModels,
+  liteLLMProxyRoot,
+} from "@/utils/litellmModels";
+import {
+  insecureEndpointWarning,
+  isInsecureEndpoint,
+} from "@/utils/endpointSecurity";
 
 interface ProviderModel {
   id: string;
@@ -151,6 +162,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     const isRuncrate = llxprtConfig.provider === "runcrate";
     const isStandardCompute = llxprtConfig.provider === "standardcompute";
     const isMorse = llxprtConfig.provider === "morse";
+    const isLiteLLM = llxprtConfig.provider === "litellm";
     const providerLabel = isRequesty
       ? "Requesty"
       : isOpper
@@ -167,9 +179,12 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   ? "Standard Compute"
                   : isMorse
                     ? "Morse"
-                    : "OpenRouter";
+                    : isLiteLLM
+                      ? "LiteLLM"
+                      : "OpenRouter";
 
-    if (!llxprtConfig.apiKey) {
+    // A LiteLLM proxy without a master key takes requests without one
+    if (!llxprtConfig.apiKey && !isLiteLLM) {
       toast.error(`Please enter your ${providerLabel} API key first`);
       return;
     }
@@ -179,7 +194,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
     // Check cache first. Entries only match the exact API key they were
     // fetched with.
-    const cacheKey = llxprtConfig.provider;
+    // Every LiteLLM proxy serves its own aliases, so cache per proxy
+    const liteLLMBaseUrl =
+      llxprtConfig.baseUrl.trim() || LITELLM_DEFAULT_BASE_URL;
+    const proxyRoot = isLiteLLM ? liteLLMProxyRoot(liteLLMBaseUrl) : "";
+    const cacheKey = isLiteLLM ? `litellm:${proxyRoot}` : llxprtConfig.provider;
     const cached = modelCache[cacheKey];
     if (
       cached &&
@@ -203,7 +222,23 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       };
 
       let response: Response;
-      if (isRequesty) {
+      if (isLiteLLM) {
+        // Warn, but still send: a LAN server over HTTP may be deliberate
+        if (
+          llxprtConfig.apiKey &&
+          isInsecureEndpoint(
+            liteLLMCatalogueUrl(liteLLMBaseUrl),
+            document.baseURI
+          )
+        ) {
+          toast.warning(insecureEndpointWarning(providerLabel));
+        }
+        response = await fetchLiteLLMCatalogue(
+          liteLLMBaseUrl,
+          llxprtConfig.apiKey,
+          controller.signal
+        );
+      } else if (isRequesty) {
         // Curated managed policies first, full catalog as fallback
         response = await fetch("https://router.requesty.ai/v1/models/managed", {
           headers,
@@ -274,7 +309,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       }
 
       const data = await response.json();
-      const catalogue = Array.isArray(data) ? data : data.data || [];
+      const catalogue = isLiteLLM
+        ? liteLLMChatModels(data)
+        : Array.isArray(data)
+          ? data
+          : data.data || [];
       // API Route and Runcrate also list image/video/embedding models; only
       // offer chat models here.
       const modelArray = isAPIRoute
@@ -347,6 +386,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   }, [
     llxprtConfig.provider,
     llxprtConfig.apiKey,
+    llxprtConfig.baseUrl,
     modelCache,
     CACHE_DURATION,
     REQUEST_TIMEOUT,
@@ -374,7 +414,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     return () => {
       if (modelFetchTimerRef.current) clearTimeout(modelFetchTimerRef.current);
     };
-  }, [llxprtConfig.provider, llxprtConfig.apiKey]);
+  }, [llxprtConfig.provider, llxprtConfig.apiKey, llxprtConfig.baseUrl]);
 
   // Derive translations directly where needed; remove unused variable to satisfy TS
 
@@ -821,6 +861,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updates.baseUrl = "https://inference.trymorse.ai/v1";
                       updates.model = MORSE_DEFAULT_MODEL;
                       onModelChange?.(MORSE_DEFAULT_MODEL);
+                    } else if (value === "litellm") {
+                      // Aliases differ per proxy: clear the previous
+                      // provider's model so one is picked from Fetch Models
+                      updates.baseUrl = LITELLM_DEFAULT_BASE_URL;
+                      updates.model = "";
                     } else if (
                       [
                         "anthropic",
@@ -876,6 +921,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     <SelectItem value="morse">
                       Morse (Uncensored + private)
                     </SelectItem>
+                    <SelectItem value="litellm">
+                      LiteLLM (Self-hosted proxy)
+                    </SelectItem>
                     <SelectItem value="gemini">Google Gemini</SelectItem>
                     <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
                     <SelectItem value="groq">Groq</SelectItem>
@@ -902,7 +950,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       apiKey: e.target.value,
                     })
                   }
-                  placeholder="sk-..."
+                  placeholder={
+                    llxprtConfig.provider === "litellm"
+                      ? "sk-... (optional)"
+                      : "sk-..."
+                  }
                 />
               </div>
 
@@ -999,7 +1051,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       size="sm"
                       variant="outline"
                       onClick={debouncedFetchModels}
-                      disabled={isFetchingModels || !llxprtConfig.apiKey}
+                      disabled={
+                        isFetchingModels ||
+                        (!llxprtConfig.apiKey &&
+                          llxprtConfig.provider !== "litellm")
+                      }
                       className="h-6 text-xs"
                     >
                       <RefreshCw
@@ -1112,23 +1168,28 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                                           ? MODEL_PLACEHOLDERS.standardcompute
                                           : llxprtConfig.provider === "morse"
                                             ? MODEL_PLACEHOLDERS.morse
-                                            : llxprtConfig.provider === "gemini"
-                                              ? MODEL_PLACEHOLDERS.gemini
-                                              : llxprtConfig.provider === "qwen"
-                                                ? "qwen-max"
+                                            : llxprtConfig.provider ===
+                                                "litellm"
+                                              ? MODEL_PLACEHOLDERS.litellm
+                                              : llxprtConfig.provider ===
+                                                  "gemini"
+                                                ? MODEL_PLACEHOLDERS.gemini
                                                 : llxprtConfig.provider ===
-                                                    "groq"
-                                                  ? "llama-3.3-70b-versatile"
+                                                    "qwen"
+                                                  ? "qwen-max"
                                                   : llxprtConfig.provider ===
-                                                      "together"
-                                                    ? "meta-llama/Llama-3-70b-chat-hf"
+                                                      "groq"
+                                                    ? "llama-3.3-70b-versatile"
                                                     : llxprtConfig.provider ===
-                                                        "xai"
-                                                      ? "grok-beta"
+                                                        "together"
+                                                      ? "meta-llama/Llama-3-70b-chat-hf"
                                                       : llxprtConfig.provider ===
-                                                          "minimax"
-                                                        ? MINIMAX_DEFAULT_MODEL
-                                                        : "model-name"
+                                                          "xai"
+                                                        ? "grok-beta"
+                                                        : llxprtConfig.provider ===
+                                                            "minimax"
+                                                          ? MINIMAX_DEFAULT_MODEL
+                                                          : "model-name"
                     }
                   />
                 )}
@@ -1142,8 +1203,9 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 </datalist>
               )}
 
-              {/* Base URL (only show for custom provider) */}
-              {llxprtConfig.provider === "custom" && (
+              {/* Base URL (custom endpoints and LiteLLM proxies) */}
+              {(llxprtConfig.provider === "custom" ||
+                llxprtConfig.provider === "litellm") && (
                 <div>
                   <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
                     {t("conversations.baseUrl")}
@@ -1151,12 +1213,26 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <Input
                     type="text"
                     value={llxprtConfig.baseUrl}
-                    onChange={(e) =>
-                      updateLLxprtConfig({
-                        baseUrl: e.target.value,
-                      })
+                    onChange={(e) => {
+                      const baseUrl = e.target.value;
+                      // Aliases differ per proxy: drop the model when the
+                      // proxy changes, but not on edits within the same root
+                      const rootOf = (url: string) =>
+                        liteLLMProxyRoot(
+                          url.trim() || LITELLM_DEFAULT_BASE_URL
+                        );
+                      const proxyChanged =
+                        llxprtConfig.provider === "litellm" &&
+                        rootOf(baseUrl) !== rootOf(llxprtConfig.baseUrl);
+                      updateLLxprtConfig(
+                        proxyChanged ? { baseUrl, model: "" } : { baseUrl }
+                      );
+                    }}
+                    placeholder={
+                      llxprtConfig.provider === "litellm"
+                        ? LITELLM_DEFAULT_BASE_URL
+                        : "https://api.example.com/v1"
                     }
-                    placeholder="https://api.example.com/v1"
                   />
                 </div>
               )}
