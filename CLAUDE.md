@@ -51,7 +51,7 @@ The project is organized as a Rust workspace with three main crates:
   - Comprehensive test suite with property-based testing
 - **Session Management** (`session/mod.rs`) - CLI process orchestration
   - Multi-backend support: Gemini CLI, Qwen Code, and LLxprt Code
-  - LLxprt provider configuration (see [PROVIDERS.md](PROVIDERS.md))
+  - LLxprt sessions (`session/llxprt.rs`): allowlisted CLI providers, validated model ids and base URLs; provider presets live in the frontend (see [PROVIDERS.md](PROVIDERS.md))
   - Working directory context preservation
   - Process lifecycle management
   - Authentication handling (API keys, Vertex AI, OAuth)
@@ -241,6 +241,17 @@ The project is organized as a Rust workspace with three main crates:
   - `en/translation.json` - English translations
   - `zh-CN/translation.json` - Simplified Chinese translations
   - `zh-TW/translation.json` - Traditional Chinese translations
+
+#### LLxprt Providers (`providers/llxprt/`)
+- **One file per provider preset** (`requesty.ts`, `minimax.ts`, ...) holding
+  its endpoint, CLI provider, defaults, catalogue quirks and extra settings
+- **`index.ts`** - The registry that lists every preset, plus connection
+  resolution and the session config sent to the backend
+- **`catalog.ts`** / **`chatModels.ts`** - Fetch Models, keeping only chat models
+- **`validation.ts`** - Model id and base URL allowlists, mirrored by
+  `crates/backend/src/session/llxprt.rs` and shared through `validation-cases.json`
+- No UI or backend code names a provider. To add one, follow
+  `.agents/skills/add-llxprt-provider/SKILL.md`; see [PROVIDERS.md](PROVIDERS.md)
 
 #### Utilities and Helpers
 - **`utils/backendDefaults.ts`** - Default backend configuration values
@@ -436,6 +447,10 @@ cargo bench
 ```
 
 ### Frontend Testing
+- **Unit and UI tests** with `pnpm test` (Node's built-in runner). It runs
+  every `src/**/*.test.{ts,cjs}` and `tests/**/*.test.cjs` file, so a new
+  test file needs no new npm script. `tests/support/uiHarness.cjs` drives the
+  real settings dialog and session start without a browser.
 - **ESLint** with TypeScript strict rules
 - **Type checking** with `tsc --noEmit`
 - **Format checking** with Prettier
@@ -473,7 +488,7 @@ The application implements a comprehensive security model for command execution:
   - Shows only first 4 and last 4 characters: `sk-a...xyz`
   - Prevents credential leakage in logs
   - Applied to all logging points (11 instances)
-- **SSRF Protection** (implemented in `session/mod.rs:validate_base_url()`)
+- **SSRF Protection** (LLxprt model ids and base URLs are allowlisted in `session/llxprt.rs`)
   - 5-layer security validation:
     1. HTTPS enforcement (except localhost in dev)
     2. Private IP blocking (10.x, 172.16.x, 192.168.x, 169.254.x)

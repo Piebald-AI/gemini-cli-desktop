@@ -79,3 +79,10 @@ All gateways use the CLI's `openai` provider.
 Both use the CLI's `openai` provider. Sending an API key to a non-loopback
 `http://` endpoint shows a warning but is allowed, since a LAN server may be
 deliberate.
+
+### Adding a provider
+
+Each LLxprt provider is one file in
+[`frontend/src/providers/llxprt/`](frontend/src/providers/llxprt/), listed in
+that directory's `index.ts`, plus a row in this file. Follow
+[`.agents/skills/add-llxprt-provider/SKILL.md`](.agents/skills/add-llxprt-provider/SKILL.md).

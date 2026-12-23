@@ -16,7 +16,9 @@ import {
   selectionUpdates,
   sessionConfig,
 } from "./index.ts";
+import { isChatModel } from "./chatModels.ts";
 import { LLXPRT_CLI_PROVIDERS } from "./types.ts";
+import { isValidModelId } from "./validation.ts";
 
 const PROVIDERS_MD = readFileSync(
   new URL("../../../../PROVIDERS.md", import.meta.url),
@@ -76,6 +78,16 @@ for (const provider of LLXPRT_PROVIDERS) {
     assert.equal(config.baseUrl, provider.baseUrl ?? "");
     assert.equal(config.model, provider.defaultModel ?? "previous-model");
     assert.ok(provider.modelPlaceholder);
+  });
+
+  test(`${provider.id}: default and suggested models are valid chat models`, () => {
+    for (const id of [
+      ...(provider.defaultModel ? [provider.defaultModel] : []),
+      ...(provider.suggestedModels ?? []),
+    ]) {
+      assert.ok(isValidModelId(id), `${id} is a valid model id`);
+      assert.ok(isChatModel({ id }), `${id} looks like a chat model`);
+    }
   });
 
   test(`${provider.id}: a fixed endpoint ignores a stale saved base URL`, () => {
