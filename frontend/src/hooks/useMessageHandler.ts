@@ -154,6 +154,7 @@ export const useMessageHandler = ({
         return;
       }
 
+      let messageSent = false;
       try {
         // Get backend configuration
         const apiConfig = getApiConfig();
@@ -235,12 +236,16 @@ export const useMessageHandler = ({
           backendConfig: backendConfig, // Tauri auto-converts to backend_config
         });
 
+        messageSent = true;
+
         // Refresh process statuses after sending message
         await fetchProcessStatuses();
       } catch (error) {
         console.error("Failed to send message:", error);
 
         updateConversation(convId, (conv) => {
+          // Nothing was sent, so no backend event will end the generation
+          if (!messageSent) conv.isStreaming = false;
           conv.messages.push({
             id: (Date.now() + 1).toString(),
             parts: [{ type: "text", text: `❌ **Error:** ${error}` }],

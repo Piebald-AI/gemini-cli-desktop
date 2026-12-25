@@ -271,22 +271,27 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
     select.props.onValueChange(name);
     refresh();
   };
-  const send = async (message = "Hello @image.png") => {
+  const send = async (
+    message = "Hello @image.png",
+    { activeConversation = null, fetchProcessStatuses = async () => {} } = {}
+  ) => {
     refresh();
     const { useMessageHandler } = load("hooks/useMessageHandler.ts");
     const renderHook = component(() =>
       useMessageHandler({
-        activeConversation: null,
+        activeConversation,
         conversations: [],
         selectedModel,
         isCliInstalled: true,
         updateConversation(_id, fn) {
           fn(conversation);
         },
-        createNewConversation() {},
+        createNewConversation(_id, _title, _messages, isStreaming) {
+          conversation.isStreaming = isStreaming;
+        },
         setActiveConversation() {},
         setupEventListenerForConversation: async () => () => {},
-        fetchProcessStatuses: async () => {},
+        fetchProcessStatuses,
       })
     );
     renderHook().setInput(message);
@@ -337,6 +342,7 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
     requests,
     fetches,
     toasts,
+    conversation,
     messages: conversation.messages,
     storage,
     flushTimers,

@@ -26,6 +26,30 @@ test("an unsafe or incomplete configuration never reaches the backend", async ()
   }
 });
 
+test("a rejected message ends the generation state; a sent one keeps it", async () => {
+  for (const activeConversation of [null, "existing"]) {
+    const app = harness();
+    app.selectProvider("custom");
+    app.update({ model: "--yolo", baseUrl: "https://llm.example/v1" });
+    await app.send("Hi", { activeConversation });
+    assert.equal(app.conversation.isStreaming, false);
+    assert.match(app.messages.at(-1).parts[0].text, /Error/);
+
+    app.update({ model: "my-model" });
+    await app.send("Hi", { activeConversation });
+    assert.equal(app.conversation.isStreaming, true);
+
+    // The turn is running even if the status refresh after it fails
+    await app.send("Hi", {
+      activeConversation,
+      fetchProcessStatuses: async () => {
+        throw new Error("status refresh failed");
+      },
+    });
+    assert.equal(app.conversation.isStreaming, true);
+  }
+});
+
 test("settings explain an invalid model or base URL inline", () => {
   const app = harness();
   app.selectProvider("custom");
