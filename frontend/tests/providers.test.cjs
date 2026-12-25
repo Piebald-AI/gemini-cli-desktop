@@ -120,6 +120,23 @@ test("Fetch Models hides non-chat models and ids the CLI cannot launch", async (
   );
 });
 
+for (const [id, model] of [
+  ["openrouter", "anthropic/claude-sonnet-4.5"],
+  ["requesty", "openai/gpt-4o-mini"],
+]) {
+  test(`${id}: selecting it replaces the previous provider's model`, async () => {
+    const app = harness();
+    const previous = app.refresh().state.configs.llxprt.model;
+    assert.ok(previous);
+    assert.notEqual(previous, model);
+    app.selectProvider(id);
+    assert.equal(app.refresh().state.configs.llxprt.model, model);
+    const [request] = await app.send();
+    assert.equal(request.body.model, model);
+    assert.equal(request.body.llxprtConfig.model, model);
+  });
+}
+
 for (const provider of LLXPRT_PROVIDERS) {
   test(`${provider.id}: selecting it in settings starts LLxprt with its connection`, async () => {
     const app = harness();

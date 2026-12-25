@@ -33,6 +33,7 @@ export default defineProvider({
   category: "gateway",
   cliProvider: "openai",
   baseUrl: "https://openrouter.ai/api/v1",
+  defaultModel: "anthropic/claude-sonnet-4.5",
   modelPlaceholder: "anthropic/claude-sonnet-4.5",
   apiKey: { url: "https://openrouter.ai/keys" },
   catalog: { arrange: arrangeOpenRouterModels },

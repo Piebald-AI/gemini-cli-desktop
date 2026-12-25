@@ -57,8 +57,8 @@ suggests `MiniMax-M3.1-Flash` and `MiniMax-M3`.
 
 | Provider | Base URL | Default model | API key | Notes |
 | --- | --- | --- | --- | --- |
-| [OpenRouter](https://openrouter.ai) | `https://openrouter.ai/api/v1` | — | [openrouter.ai/keys](https://openrouter.ai/keys) | Fetch Models hides older MiniMax text models and lists the verified MiniMax routes first. |
-| [Requesty](https://www.requesty.ai) | `https://router.requesty.ai/v1` | — | [app.requesty.ai](https://app.requesty.ai/api-keys) | Fetch Models lists the curated managed policies, falling back to the full catalogue. |
+| [OpenRouter](https://openrouter.ai) | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-4.5` | [openrouter.ai/keys](https://openrouter.ai/keys) | Fetch Models hides older MiniMax text models and lists the verified MiniMax routes first. |
+| [Requesty](https://www.requesty.ai) | `https://router.requesty.ai/v1` | `openai/gpt-4o-mini` | [app.requesty.ai](https://app.requesty.ai/api-keys) | Fetch Models lists the curated managed policies, falling back to the full catalogue. |
 | [Opper](https://opper.ai) | `https://api.opper.ai/v3/compat` | `claude-sonnet-4-6` | [platform.opper.ai](https://platform.opper.ai) | EU-hosted. |
 | [API Route](https://www.api-route.com) | `https://global.api-route.com/v1` | `gpt-6.1-sol` | [api-route.com](https://www.api-route.com/api-keys) | Paid gateway; its catalogue mixes chat and media models. |
 | [Atlas Cloud](https://www.atlascloud.ai) | `https://api.atlascloud.ai/v1` | `deepseek-ai/deepseek-v4-flash` | [console.atlascloud.ai](https://console.atlascloud.ai/api-keys) | |
