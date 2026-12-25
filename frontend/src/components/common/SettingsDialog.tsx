@@ -39,39 +39,22 @@ import {
 } from "@/components/ui/tooltip";
 import { cn } from "@/lib/utils";
 import { useBackend, useBackendConfig } from "@/contexts/BackendContext";
-import {
-  GeminiAuthMethod,
-  LLxprtApiFormat,
-  LLxprtProvider,
-  LLxprtRegion,
-} from "@/types/backend";
-import {
-  filterProviderModels,
-  getMiniMaxEndpoint,
-  MINIMAX_DEFAULT_MODEL,
-  MINIMAX_MODELS,
-} from "@/utils/providerConfig";
+import { GeminiAuthMethod, LLxprtConfig } from "@/types/backend";
 import { supportedLanguages, languageNames } from "@/i18n";
 import {
-  ATLASCLOUD_DEFAULT_MODEL,
-  RUNCRATE_DEFAULT_MODEL,
-  MORSE_DEFAULT_MODEL,
-  MODEL_PLACEHOLDERS,
-  OPPER_DEFAULT_MODEL,
-  API_ROUTE_DEFAULT_MODEL,
-  CHEAPER_INFERENCE_DEFAULT_MODEL,
-  STANDARDCOMPUTE_DEFAULT_MODEL,
-  getDefaultModel,
-  supportsModelFetch,
-} from "@/utils/providerConfig";
-
-import { isAPIRouteChatModel } from "@/utils/apiRouteModels";
-
-interface ProviderModel {
-  id: string;
-  name: string;
-  description: string;
-}
+  getLLxprtProvider,
+  LLXPRT_PROVIDER_PICKER_ORDER,
+  providerLabel,
+  resolveConnection,
+  selectionUpdates,
+} from "@/providers/llxprt";
+import { fetchCatalogModels } from "@/providers/llxprt/catalog";
+import { baseUrlError, modelIdError } from "@/providers/llxprt/validation";
+import type { CatalogModel as ProviderModel } from "@/providers/llxprt/types";
+import {
+  insecureEndpointWarning,
+  isInsecureEndpoint,
+} from "@/utils/endpointSecurity";
 
 interface SettingsDialogProps {
   open: boolean;
@@ -92,10 +75,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     useBackendConfig("gemini");
   const { config: llxprtConfig, updateConfig: updateLLxprtConfig } =
     useBackendConfig("llxprt");
-  const minimaxApiFormat = llxprtConfig.apiFormat ?? "openai";
-  const minimaxRegion = llxprtConfig.region ?? "global";
+  // Loading resets unknown ids, so the fallback is only a type guard
+  const llxprtProvider =
+    getLLxprtProvider(llxprtConfig.provider) ?? LLXPRT_PROVIDER_PICKER_ORDER[0];
 
-  // State for provider model fetching (OpenRouter, Requesty, Opper, Atlas Cloud, Runcrate, Morse)
+  // State for provider model fetching
   const [providerModels, setProviderModels] = useState<ProviderModel[]>([]);
   const [isFetchingModels, setIsFetchingModels] = useState(false);
   const [comboboxOpen, setComboboxOpen] = useState(false);
@@ -140,47 +124,35 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
   const CACHE_DURATION = 5 * 60 * 1000; // 5 minutes
   const REQUEST_TIMEOUT = 10000; // 10 seconds
 
-  const canFetchModels = supportsModelFetch(llxprtConfig.provider);
+  const canFetchModels = llxprtProvider.catalog !== undefined;
+  const apiKeyOptional = llxprtProvider.apiKey?.optional === true;
+  const typedModel = llxprtConfig.model.trim();
+  const modelProblem = typedModel ? modelIdError(typedModel) : undefined;
+  const typedBaseUrl = llxprtConfig.baseUrl.trim();
+  const baseUrlProblem =
+    llxprtProvider.editableBaseUrl && typedBaseUrl
+      ? baseUrlError(typedBaseUrl)
+      : undefined;
 
   // Fetch models from the provider API with enhanced error handling and caching
   const fetchProviderModels = useCallback(async () => {
-    const isRequesty = llxprtConfig.provider === "requesty";
-    const isOpper = llxprtConfig.provider === "opper";
-    const isAPIRoute = llxprtConfig.provider === "api-route";
-    const isAtlasCloud = llxprtConfig.provider === "atlascloud";
-    const isCheaperInference = llxprtConfig.provider === "cheaperinference";
-    const isRuncrate = llxprtConfig.provider === "runcrate";
-    const isStandardCompute = llxprtConfig.provider === "standardcompute";
-    const isMorse = llxprtConfig.provider === "morse";
-    const providerLabel = isRequesty
-      ? "Requesty"
-      : isOpper
-        ? "Opper"
-        : isAPIRoute
-          ? "API Route"
-          : isAtlasCloud
-            ? "Atlas Cloud"
-            : isCheaperInference
-              ? "Cheaper Inference"
-              : isRuncrate
-                ? "Runcrate"
-                : isStandardCompute
-                  ? "Standard Compute"
-                  : isMorse
-                    ? "Morse"
-                    : "OpenRouter";
+    const provider = llxprtProvider;
+    const name = provider.name;
 
-    if (!llxprtConfig.apiKey) {
-      toast.error(`Please enter your ${providerLabel} API key first`);
+    if (!llxprtConfig.apiKey && !provider.apiKey?.optional) {
+      toast.error(`Please enter your ${name} API key first`);
       return;
     }
 
+    const baseUrl = resolveConnection(llxprtConfig).baseUrl ?? "";
     const fetchId = ++modelFetchIdRef.current;
     const isCurrentFetch = () => fetchId === modelFetchIdRef.current;
 
     // Check cache first. Entries only match the exact API key they were
-    // fetched with.
-    const cacheKey = llxprtConfig.provider;
+    // fetched with. Self-hosted endpoints each serve their own models.
+    const cacheKey = provider.catalog?.cachePerEndpoint
+      ? `${provider.id}:${baseUrl}`
+      : provider.id;
     const cached = modelCache[cacheKey];
     if (
       cached &&
@@ -199,115 +171,29 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       const controller = new AbortController();
       const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
-      const headers = {
-        Authorization: `Bearer ${llxprtConfig.apiKey}`,
-      };
-
-      let response: Response;
-      if (isRequesty) {
-        // Curated managed policies first, full catalog as fallback
-        response = await fetch("https://router.requesty.ai/v1/models/managed", {
-          headers,
-          signal: controller.signal,
-        });
-        if (!response.ok) {
-          response = await fetch("https://router.requesty.ai/v1/models", {
-            headers,
-            signal: controller.signal,
-          });
-        }
-      } else if (isAPIRoute) {
-        response = await fetch("https://global.api-route.com/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else if (isOpper) {
-        response = await fetch("https://api.opper.ai/v3/compat/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else if (isAtlasCloud) {
-        response = await fetch("https://api.atlascloud.ai/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else if (isCheaperInference) {
-        response = await fetch("https://api.cheaperinference.com/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else if (isRuncrate) {
-        response = await fetch("https://api.runcrate.ai/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else if (isStandardCompute) {
-        response = await fetch("https://api.stdcmpt.com/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else if (isMorse) {
-        response = await fetch("https://inference.trymorse.ai/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
-      } else {
-        response = await fetch("https://openrouter.ai/api/v1/models", {
-          headers,
-          signal: controller.signal,
-        });
+      // Warn, but still send: a LAN server over HTTP may be deliberate
+      if (
+        llxprtConfig.apiKey &&
+        isInsecureEndpoint(baseUrl, document.baseURI)
+      ) {
+        toast.warning(insecureEndpointWarning(name));
       }
 
-      clearTimeout(timeoutId);
-
-      if (!response.ok) {
-        if (response.status === 401 || response.status === 403) {
-          throw new Error(
-            `Invalid API key. Please check your ${providerLabel} API key.`
-          );
-        } else if (response.status === 429) {
-          throw new Error(
-            "Rate limit exceeded. Please try again in a few minutes."
-          );
-        } else {
-          throw new Error(`Failed to fetch models: ${response.statusText}`);
-        }
-      }
-
-      const data = await response.json();
-      const catalogue = Array.isArray(data) ? data : data.data || [];
-      // API Route and Runcrate also list image/video/embedding models; only
-      // offer chat models here.
-      const modelArray = isAPIRoute
-        ? catalogue.filter(isAPIRouteChatModel)
-        : isRuncrate
-          ? catalogue.filter(
-              (model: { output_modalities?: unknown }) =>
-                !Array.isArray(model.output_modalities) ||
-                model.output_modalities.includes("text")
-            )
-          : catalogue;
+      const models = await fetchCatalogModels(provider, {
+        baseUrl,
+        apiKey: llxprtConfig.apiKey,
+        signal: controller.signal,
+      }).finally(() => clearTimeout(timeoutId));
 
       // Provider or API key changed while the request was in flight
       if (!isCurrentFetch()) {
         return;
       }
 
-      if (modelArray.length === 0) {
+      if (models.length === 0) {
         toast.warning("No models found. This may be a temporary issue.");
         return;
       }
-
-      const models: ProviderModel[] = filterProviderModels(
-        llxprtConfig.provider,
-        modelArray.map(
-          (model: { id: string; name?: string; description?: string }) => ({
-            id: model.id,
-            name: model.name || model.id,
-            description: model.description || "",
-          })
-        )
-      );
 
       setProviderModels(models);
 
@@ -321,13 +207,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
         },
       }));
 
-      toast.success(`Loaded ${models.length} models from ${providerLabel}`);
+      toast.success(`Loaded ${models.length} models from ${name}`);
     } catch (error) {
       if (!isCurrentFetch()) {
         return;
       }
 
-      console.error(`Error fetching ${providerLabel} models:`, error);
+      console.error(`Error fetching ${name} models:`, error);
 
       if (error instanceof Error) {
         if (error.name === "AbortError") {
@@ -346,8 +232,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       }
     }
   }, [
-    llxprtConfig.provider,
-    llxprtConfig.apiKey,
+    llxprtConfig,
+    llxprtProvider,
     modelCache,
     CACHE_DURATION,
     REQUEST_TIMEOUT,
@@ -375,7 +261,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     return () => {
       if (modelFetchTimerRef.current) clearTimeout(modelFetchTimerRef.current);
     };
-  }, [llxprtConfig.provider, llxprtConfig.apiKey]);
+  }, [llxprtConfig.provider, llxprtConfig.apiKey, llxprtConfig.baseUrl]);
 
   // Derive translations directly where needed; remove unused variable to satisfy TS
 
@@ -774,75 +660,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                 <Select
                   value={llxprtConfig.provider}
                   onValueChange={(value) => {
-                    // Auto-fill base URL for providers that need it
-                    // Always clear the API key so the previous provider's
-                    // key is never sent to the new provider
-                    const updates: Partial<typeof llxprtConfig> = {
-                      provider: value as LLxprtProvider,
-                      apiKey: "",
-                    };
-
-                    if (value === "minimax") {
-                      const apiFormat: LLxprtApiFormat = "openai";
-                      const region: LLxprtRegion = "global";
-                      updates.apiFormat = apiFormat;
-                      updates.region = region;
-                      updates.baseUrl = getMiniMaxEndpoint(region, apiFormat);
-                      updates.model = MINIMAX_DEFAULT_MODEL;
-                      onModelChange?.(MINIMAX_DEFAULT_MODEL);
-                    } else if (value === "openrouter") {
-                      const model = getDefaultModel("openrouter");
-                      updates.baseUrl = "https://openrouter.ai/api/v1";
-                      updates.model = model;
-                      onModelChange?.(model);
-                    } else if (value === "requesty") {
-                      const model = getDefaultModel("requesty");
-                      updates.baseUrl = "https://router.requesty.ai/v1";
-                      updates.model = model;
-                      onModelChange?.(model);
-                    } else if (value === "api-route") {
-                      updates.baseUrl = "https://global.api-route.com/v1";
-                      updates.model = API_ROUTE_DEFAULT_MODEL;
-                      onModelChange?.(API_ROUTE_DEFAULT_MODEL);
-                    } else if (value === "opper") {
-                      updates.baseUrl = "https://api.opper.ai/v3/compat";
-                      updates.model = OPPER_DEFAULT_MODEL;
-                      onModelChange?.(OPPER_DEFAULT_MODEL);
-                    } else if (value === "atlascloud") {
-                      updates.baseUrl = "https://api.atlascloud.ai/v1";
-                      updates.model = ATLASCLOUD_DEFAULT_MODEL;
-                      onModelChange?.(ATLASCLOUD_DEFAULT_MODEL);
-                    } else if (value === "cheaperinference") {
-                      updates.baseUrl = "https://api.cheaperinference.com/v1";
-                      updates.model = CHEAPER_INFERENCE_DEFAULT_MODEL;
-                      onModelChange?.(CHEAPER_INFERENCE_DEFAULT_MODEL);
-                    } else if (value === "runcrate") {
-                      updates.baseUrl = "https://api.runcrate.ai/v1";
-                      updates.model = RUNCRATE_DEFAULT_MODEL;
-                      onModelChange?.(RUNCRATE_DEFAULT_MODEL);
-                    } else if (value === "standardcompute") {
-                      updates.baseUrl = "https://api.stdcmpt.com/v1";
-                      updates.model = STANDARDCOMPUTE_DEFAULT_MODEL;
-                      onModelChange?.(STANDARDCOMPUTE_DEFAULT_MODEL);
-                    } else if (value === "morse") {
-                      updates.baseUrl = "https://inference.trymorse.ai/v1";
-                      updates.model = MORSE_DEFAULT_MODEL;
-                      onModelChange?.(MORSE_DEFAULT_MODEL);
-                    } else if (
-                      [
-                        "anthropic",
-                        "openai",
-                        "gemini",
-                        "qwen",
-                        "groq",
-                        "together",
-                        "xai",
-                      ].includes(value)
-                    ) {
-                      // Clear base URL for providers that don't need it
-                      updates.baseUrl = "";
-                    }
-
+                    const provider = getLLxprtProvider(value);
+                    if (!provider) return;
+                    const updates = selectionUpdates(provider);
+                    if (updates.model) onModelChange?.(updates.model);
                     // Fetched model lists are provider specific
                     setProviderModels([]);
                     updateLLxprtConfig(updates);
@@ -852,46 +673,11 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     <SelectValue placeholder="Select Provider" />
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="anthropic">
-                      Anthropic (Claude)
-                    </SelectItem>
-                    <SelectItem value="openai">OpenAI (GPT)</SelectItem>
-                    <SelectItem value="openrouter">
-                      OpenRouter (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="requesty">
-                      Requesty (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="opper">
-                      Opper (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="api-route">
-                      API Route (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="atlascloud">
-                      Atlas Cloud (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="cheaperinference">
-                      Cheaper Inference (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="runcrate">
-                      Runcrate (Open-weight models)
-                    </SelectItem>
-                    <SelectItem value="standardcompute">
-                      Standard Compute (Multi-provider)
-                    </SelectItem>
-                    <SelectItem value="morse">
-                      Morse (Uncensored + private)
-                    </SelectItem>
-                    <SelectItem value="gemini">Google Gemini</SelectItem>
-                    <SelectItem value="qwen">Qwen/Alibaba Cloud</SelectItem>
-                    <SelectItem value="groq">Groq</SelectItem>
-                    <SelectItem value="together">Together AI</SelectItem>
-                    <SelectItem value="xai">xAI (Grok)</SelectItem>
-                    <SelectItem value="minimax">MiniMax</SelectItem>
-                    <SelectItem value="custom">
-                      Custom OpenAI-compatible
-                    </SelectItem>
+                    {LLXPRT_PROVIDER_PICKER_ORDER.map((provider) => (
+                      <SelectItem key={provider.id} value={provider.id}>
+                        {providerLabel(provider)}
+                      </SelectItem>
+                    ))}
                   </SelectContent>
                 </Select>
               </div>
@@ -909,88 +695,66 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       apiKey: e.target.value,
                     })
                   }
-                  placeholder="sk-..."
+                  placeholder={apiKeyOptional ? "sk-... (optional)" : "sk-..."}
                 />
               </div>
 
-              {/* MiniMax endpoint configuration */}
-              {llxprtConfig.provider === "minimax" && (
+              {/* Provider-specific settings */}
+              {llxprtProvider.options && (
                 <div className="space-y-3 rounded-md border border-gray-200 p-3 dark:border-gray-700">
                   <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+                    {llxprtProvider.options.map((option) => (
+                      <div key={option.key}>
+                        <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
+                          {t(option.labelKey)}
+                        </label>
+                        <Select
+                          value={
+                            llxprtConfig[option.key] ?? option.defaultValue
+                          }
+                          onValueChange={(value) => {
+                            const changed = {
+                              [option.key]: value,
+                            } as Partial<LLxprtConfig>;
+                            updateLLxprtConfig({
+                              ...changed,
+                              baseUrl:
+                                resolveConnection({
+                                  ...llxprtConfig,
+                                  ...changed,
+                                }).baseUrl ?? "",
+                            });
+                          }}
+                        >
+                          <SelectTrigger className="w-full">
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {option.choices.map((choice) => (
+                              <SelectItem
+                                key={choice.value}
+                                value={choice.value}
+                              >
+                                {t(choice.labelKey)}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </div>
+                    ))}
+                  </div>
+                  {llxprtProvider.endpointLabelKey && (
                     <div>
                       <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
-                        {t("conversations.minimaxApiCompatibility")}
+                        {t(llxprtProvider.endpointLabelKey)}
                       </label>
-                      <Select
-                        value={minimaxApiFormat}
-                        onValueChange={(value) => {
-                          const apiFormat = value as LLxprtApiFormat;
-                          updateLLxprtConfig({
-                            apiFormat,
-                            baseUrl: getMiniMaxEndpoint(
-                              minimaxRegion,
-                              apiFormat
-                            ),
-                          });
-                        }}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="openai">
-                            {t("conversations.minimaxApiFormatOpenai")}
-                          </SelectItem>
-                          <SelectItem value="anthropic">
-                            {t("conversations.minimaxApiFormatAnthropic")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
+                      <Input
+                        type="text"
+                        readOnly
+                        value={resolveConnection(llxprtConfig).baseUrl ?? ""}
+                      />
                     </div>
-                    <div>
-                      <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
-                        {t("conversations.minimaxRegion")}
-                      </label>
-                      <Select
-                        value={minimaxRegion}
-                        onValueChange={(value) => {
-                          const region = value as LLxprtRegion;
-                          updateLLxprtConfig({
-                            region,
-                            baseUrl: getMiniMaxEndpoint(
-                              region,
-                              minimaxApiFormat
-                            ),
-                          });
-                        }}
-                      >
-                        <SelectTrigger className="w-full">
-                          <SelectValue />
-                        </SelectTrigger>
-                        <SelectContent>
-                          <SelectItem value="global">
-                            {t("conversations.minimaxRegionGlobal")}
-                          </SelectItem>
-                          <SelectItem value="cn">
-                            {t("conversations.minimaxRegionCn")}
-                          </SelectItem>
-                        </SelectContent>
-                      </Select>
-                    </div>
-                  </div>
-                  <div>
-                    <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
-                      {t("conversations.minimaxEndpointUrl")}
-                    </label>
-                    <Input
-                      type="text"
-                      readOnly
-                      value={getMiniMaxEndpoint(
-                        minimaxRegion,
-                        minimaxApiFormat
-                      )}
-                    />
-                  </div>
+                  )}
                 </div>
               )}
 
@@ -1006,7 +770,10 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       size="sm"
                       variant="outline"
                       onClick={debouncedFetchModels}
-                      disabled={isFetchingModels || !llxprtConfig.apiKey}
+                      disabled={
+                        isFetchingModels ||
+                        (!llxprtConfig.apiKey && !apiKeyOptional)
+                      }
                       className="h-6 text-xs"
                     >
                       <RefreshCw
@@ -1085,8 +852,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                     type="text"
                     value={llxprtConfig.model}
                     list={
-                      llxprtConfig.provider === "minimax"
-                        ? "minimax-models"
+                      llxprtProvider.suggestedModels
+                        ? `${llxprtProvider.id}-models`
                         : undefined
                     }
                     onChange={(e) => {
@@ -1094,63 +861,26 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                       updateLLxprtConfig({ model: value });
                       onModelChange?.(value || "claude-sonnet-5-5");
                     }}
-                    placeholder={
-                      llxprtConfig.provider === "anthropic"
-                        ? "claude-sonnet-5-5"
-                        : llxprtConfig.provider === "openai"
-                          ? "gpt-4o"
-                          : llxprtConfig.provider === "openrouter"
-                            ? "anthropic/claude-sonnet-4.5"
-                            : llxprtConfig.provider === "requesty"
-                              ? MODEL_PLACEHOLDERS.requesty
-                              : llxprtConfig.provider === "opper"
-                                ? MODEL_PLACEHOLDERS.opper
-                                : llxprtConfig.provider === "api-route"
-                                  ? MODEL_PLACEHOLDERS["api-route"]
-                                  : llxprtConfig.provider === "atlascloud"
-                                    ? MODEL_PLACEHOLDERS.atlascloud
-                                    : llxprtConfig.provider ===
-                                        "cheaperinference"
-                                      ? MODEL_PLACEHOLDERS.cheaperinference
-                                      : llxprtConfig.provider === "runcrate"
-                                        ? MODEL_PLACEHOLDERS.runcrate
-                                        : llxprtConfig.provider ===
-                                            "standardcompute"
-                                          ? MODEL_PLACEHOLDERS.standardcompute
-                                          : llxprtConfig.provider === "morse"
-                                            ? MODEL_PLACEHOLDERS.morse
-                                            : llxprtConfig.provider === "gemini"
-                                              ? MODEL_PLACEHOLDERS.gemini
-                                              : llxprtConfig.provider === "qwen"
-                                                ? "qwen-max"
-                                                : llxprtConfig.provider ===
-                                                    "groq"
-                                                  ? "llama-3.3-70b-versatile"
-                                                  : llxprtConfig.provider ===
-                                                      "together"
-                                                    ? "meta-llama/Llama-3-70b-chat-hf"
-                                                    : llxprtConfig.provider ===
-                                                        "xai"
-                                                      ? "grok-beta"
-                                                      : llxprtConfig.provider ===
-                                                          "minimax"
-                                                        ? MINIMAX_DEFAULT_MODEL
-                                                        : "model-name"
-                    }
+                    placeholder={llxprtProvider.modelPlaceholder}
                   />
+                )}
+                {modelProblem && (
+                  <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                    {modelProblem}
+                  </p>
                 )}
               </div>
 
-              {llxprtConfig.provider === "minimax" && (
-                <datalist id="minimax-models">
-                  {MINIMAX_MODELS.map((model) => (
+              {llxprtProvider.suggestedModels && (
+                <datalist id={`${llxprtProvider.id}-models`}>
+                  {llxprtProvider.suggestedModels.map((model) => (
                     <option key={model} value={model} />
                   ))}
                 </datalist>
               )}
 
-              {/* Base URL (only show for custom provider) */}
-              {llxprtConfig.provider === "custom" && (
+              {/* Base URL (custom endpoints and self-hosted proxies) */}
+              {llxprtProvider.editableBaseUrl && (
                 <div>
                   <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
                     {t("conversations.baseUrl")}
@@ -1158,13 +888,23 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   <Input
                     type="text"
                     value={llxprtConfig.baseUrl}
-                    onChange={(e) =>
+                    onChange={(e) => {
+                      const baseUrl = e.target.value;
                       updateLLxprtConfig({
-                        baseUrl: e.target.value,
-                      })
-                    }
-                    placeholder="https://api.example.com/v1"
+                        baseUrl,
+                        ...llxprtProvider.onBaseUrlChange?.(
+                          llxprtConfig.baseUrl,
+                          baseUrl
+                        ),
+                      });
+                    }}
+                    placeholder={llxprtProvider.baseUrlPlaceholder}
                   />
+                  {baseUrlProblem && (
+                    <p className="mt-1 text-xs text-red-600 dark:text-red-400">
+                      {baseUrlProblem}
+                    </p>
+                  )}
                 </div>
               )}
 
