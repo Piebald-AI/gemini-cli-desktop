@@ -105,13 +105,24 @@ export const useMessageHandler = ({
         timestamp: new Date(),
       };
 
+      // This model is refused below without contacting the backend, so it must
+      // not start a generation that no backend event would end.
+      const isModelDisabled = selectedModel === "gemini-2.5-flash-lite";
+      // Whether this submission started the generation, rather than joining a
+      // turn that was already running. Only then may a failure end it. Set in a
+      // state updater, so read it only in later updaters.
+      let startedGeneration = false;
+
       let convId: string;
       if (activeConversation) {
         convId = activeConversation;
 
         updateConversation(activeConversation, (conv) => {
           conv.messages.push(newMessage);
-          conv.isStreaming = true; // Start streaming indicator when sending message
+          if (!isModelDisabled) {
+            startedGeneration = !conv.isStreaming;
+            conv.isStreaming = true; // Start streaming indicator when sending message
+          }
         });
 
         // Check if this is the 3rd user message and generate title
@@ -126,7 +137,13 @@ export const useMessageHandler = ({
         // Use timestamp that matches backend log file naming convention
         const timestamp = Date.now();
         convId = timestamp.toString();
-        createNewConversation(convId, input.slice(0, 50), [newMessage], true);
+        startedGeneration = !isModelDisabled;
+        createNewConversation(
+          convId,
+          input.slice(0, 50),
+          [newMessage],
+          startedGeneration
+        );
         setActiveConversation(convId);
         // IMPORTANT: Wait for event listeners to be fully set up before proceeding
         await setupEventListenerForConversation(convId);
@@ -137,7 +154,7 @@ export const useMessageHandler = ({
       setInput("");
 
       // Check if user is trying to use the disabled model.
-      if (selectedModel === "gemini-2.5-flash-lite") {
+      if (isModelDisabled) {
         updateConversation(convId, (conv) => {
           conv.messages.push({
             id: (Date.now() + 1).toString(),
@@ -245,7 +262,7 @@ export const useMessageHandler = ({
 
         updateConversation(convId, (conv) => {
           // Nothing was sent, so no backend event will end the generation
-          if (!messageSent) conv.isStreaming = false;
+          if (startedGeneration && !messageSent) conv.isStreaming = false;
           conv.messages.push({
             id: (Date.now() + 1).toString(),
             parts: [{ type: "text", text: `❌ **Error:** ${error}` }],

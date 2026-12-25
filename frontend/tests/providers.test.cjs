@@ -40,6 +40,7 @@ test("a rejected message ends the generation state; a sent one keeps it", async 
     assert.equal(app.conversation.isStreaming, true);
 
     // The turn is running even if the status refresh after it fails
+    app.conversation.isStreaming = false;
     await app.send("Hi", {
       activeConversation,
       fetchProcessStatuses: async () => {
@@ -47,6 +48,38 @@ test("a rejected message ends the generation state; a sent one keeps it", async 
       },
     });
     assert.equal(app.conversation.isStreaming, true);
+  }
+});
+
+test("a rejected message leaves a turn that is already running alone", async () => {
+  const app = harness();
+  app.selectProvider("custom");
+  app.update({ model: "--yolo", baseUrl: "https://llm.example/v1" });
+  app.conversation.isStreaming = true;
+  await app.send("Hi", { activeConversation: "existing" });
+  assert.match(app.messages.at(-1).parts[0].text, /Error/);
+  assert.equal(app.conversation.isStreaming, true);
+});
+
+test("a disabled model never changes the generation state", async () => {
+  for (const [activeConversation, running] of [
+    [null, false],
+    ["existing", false],
+    ["existing", true],
+  ]) {
+    const app = harness({
+      saved: {
+        selectedBackend: "llxprt",
+        configs: {
+          llxprt: { provider: "openai", model: "gemini-2.5-flash-lite" },
+        },
+      },
+    });
+    app.conversation.isStreaming = running;
+    const requests = await app.send("Hi", { activeConversation });
+    assert.deepEqual(requests, []);
+    assert.match(app.messages.at(-1).parts[0].text, /isn't usable/);
+    assert.equal(app.conversation.isStreaming, running);
   }
 });
 
