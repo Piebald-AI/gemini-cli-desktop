@@ -1,12 +1,13 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import {
+import { catalogModels } from "./catalog.ts";
+import litellm, {
   fetchLiteLLMCatalogue,
   liteLLMCatalogueUrl,
   liteLLMChatModels,
   liteLLMProxyRoot,
-} from "./litellmModels.ts";
+} from "./litellm.ts";
 
 test("LiteLLM proxy root drops /v1 and trailing slashes", () => {
   assert.equal(
@@ -50,12 +51,29 @@ test("LiteLLM keeps chat aliases once and drops other modes", () => {
       { model_name: " " },
     ],
   });
-  assert.deepEqual(models, [{ id: "claude" }, { id: "gpt-4.1-mini" }]);
+  assert.deepEqual(models, [
+    { id: "claude" },
+    { id: "gpt-4.1-mini", mode: "chat" },
+  ]);
   assert.deepEqual(liteLLMChatModels({ data: [{ id: "b" }, { id: "a" }] }), [
     { id: "a" },
     { id: "b" },
   ]);
   assert.deepEqual(liteLLMChatModels(null), []);
+});
+
+test("LiteLLM aliases classified as chat are offered whatever their name", () => {
+  const offered = catalogModels(litellm, {
+    data: [
+      { model_name: "audio-support", model_info: { mode: "chat" } },
+      { model_name: "audio-unclassified" },
+      { model_name: "support", model_info: { mode: "audio_speech" } },
+    ],
+  });
+  assert.deepEqual(
+    offered.map((model) => model.id),
+    ["audio-support"]
+  );
 });
 
 function fakeFetch(statuses: Record<string, number>) {

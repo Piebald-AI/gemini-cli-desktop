@@ -3,6 +3,11 @@
  * `/model/info` says what each alias is (chat, embedding, image, ...), which
  * a plain `/v1/models` list cannot, so only chat aliases reach the selector.
  */
+import { authHeaders } from "./catalog.ts";
+import { defineProvider } from "./types.ts";
+
+/** `litellm --config` listens on port 4000. */
+export const LITELLM_DEFAULT_BASE_URL = "http://localhost:4000/v1";
 
 /**
  * The proxy root: `/model/info` sits beside `/v1`, not under it. Only the
@@ -38,19 +43,25 @@ export function liteLLMCatalogueUrl(baseUrl: string): string {
 
 /**
  * The chat aliases of a `/model/info` answer, or the ids of a `/v1/models`
- * answer, sorted and each listed once.
+ * answer, sorted and each listed once. An explicit chat mode is kept, so an
+ * alias such as `audio-support` is not mistaken for an audio model.
  */
-export function liteLLMChatModels(data: unknown): { id: string }[] {
+export function liteLLMChatModels(
+  data: unknown
+): { id: string; mode?: "chat" }[] {
   const entries = (data as { data?: unknown })?.data;
-  const ids = new Set<string>();
+  const explicit = new Map<string, boolean>();
   for (const entry of Array.isArray(entries) ? entries : []) {
     const id = entry?.model_name ?? entry?.id;
-    const mode = entry?.model_info?.mode ?? "chat";
-    if (typeof id === "string" && id.trim() && mode === "chat") {
-      ids.add(id.trim());
-    }
+    const mode = entry?.model_info?.mode;
+    if (typeof id !== "string" || !id.trim()) continue;
+    if ((mode ?? "chat") !== "chat") continue;
+    const alias = id.trim();
+    explicit.set(alias, explicit.get(alias) || mode === "chat");
   }
-  return [...ids].sort().map((id) => ({ id }));
+  return [...explicit.keys()]
+    .sort()
+    .map((id) => (explicit.get(id) ? { id, mode: "chat" } : { id }));
 }
 
 /**
@@ -66,16 +77,39 @@ export async function fetchLiteLLMCatalogue(
   fetchImpl: typeof fetch = fetch
 ): Promise<Response> {
   const root = liteLLMProxyRoot(baseUrl);
-  const init = {
-    headers: (apiKey ? { Authorization: `Bearer ${apiKey}` } : {}) as Record<
-      string,
-      string
-    >,
-    signal,
-  };
+  const init = { headers: authHeaders(apiKey), signal };
   const info = await fetchImpl(liteLLMCatalogueUrl(baseUrl), init);
   if ([401, 403, 404].includes(info.status)) {
     return fetchImpl(`${root}/v1/models`, init);
   }
   return info;
 }
+
+/** Your LiteLLM proxy, routing to the providers its config lists. */
+export default defineProvider({
+  id: "litellm",
+  name: "LiteLLM",
+  tagline: "Self-hosted proxy",
+  category: "self-hosted",
+  cliProvider: "openai",
+  baseUrl: LITELLM_DEFAULT_BASE_URL,
+  editableBaseUrl: true,
+  baseUrlPlaceholder: LITELLM_DEFAULT_BASE_URL,
+  // Aliases differ per proxy: clear the previous provider's model so one is
+  // picked from Fetch Models
+  defaultModel: "",
+  modelPlaceholder: "model alias from your proxy",
+  apiKey: { optional: true },
+  catalog: {
+    request: ({ baseUrl, apiKey, signal }) =>
+      fetchLiteLLMCatalogue(baseUrl, apiKey, signal),
+    entries: liteLLMChatModels,
+    cachePerEndpoint: true,
+  },
+  // Drop the model when the proxy changes, but not on edits within one root
+  onBaseUrlChange(previous, next) {
+    const rootOf = (url: string) =>
+      liteLLMProxyRoot(url.trim() || LITELLM_DEFAULT_BASE_URL);
+    return rootOf(previous) === rootOf(next) ? {} : { model: "" };
+  },
+});

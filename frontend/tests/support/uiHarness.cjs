@@ -1,14 +1,48 @@
+/**
+ * Shared harness for UI-level tests of the LLxprt settings flow.
+ *
+ * Executes the real TS/TSX settings, persistence, hook and transport modules.
+ * UI primitives and hook scheduling are mocked; Axios serializes the HTTP
+ * body, so tests assert on exactly what reaches the backend.
+ *
+ * Options:
+ * - `saved`: backend state preloaded into localStorage
+ * - `web`: run as the web build (Axios) instead of the desktop build (Tauri)
+ * - `catalog`: entries every `fetch` answers with as `{ data: catalog }`
+ * - `respond(url, init)`: custom fetch answer; overrides `catalog`
+ *
+ * Every `fetch` call is recorded in `fetches` as `{ url, headers }`, every
+ * toast in `toasts`, and messages the send hook adds (such as errors) in
+ * `messages`.
+ */
 const assert = require("node:assert/strict");
-const { readFileSync } = require("node:fs");
+const { existsSync, readFileSync } = require("node:fs");
 const path = require("node:path");
-const test = require("node:test");
 const ts = require("typescript");
 const axios = require("axios");
 
-// Execute the real TS/TSX settings, persistence, hook and transport modules.
-// UI primitives and hook scheduling are mocked; Axios serializes the HTTP body.
-function harness({ saved, web = true, catalog = [] } = {}) {
+const SRC = path.resolve(__dirname, "../../src");
+
+/** Resolve an import the way Vite does: `.ts`, `.tsx`, then `index.ts`. */
+function resolveSource(relative) {
+  const base = path.resolve(SRC, relative);
+  for (const candidate of [
+    base,
+    `${base}.ts`,
+    `${base}.tsx`,
+    path.join(base, "index.ts"),
+  ]) {
+    if (/\.tsx?$/.test(candidate) && existsSync(candidate)) return candidate;
+  }
+  throw new Error(`uiHarness: cannot resolve ${relative}`);
+}
+
+function harness({ saved, web = true, catalog = [], respond } = {}) {
   const requests = [];
+  const fetches = [];
+  const toasts = [];
+  /** Messages the hook appends after the user's own, e.g. errors. */
+  const conversation = { messages: [] };
   const storage = new Map(
     saved ? [["backend-state", JSON.stringify(saved)]] : []
   );
@@ -115,7 +149,8 @@ function harness({ saved, web = true, catalog = [] } = {}) {
         error: (error) => {
           throw new Error(error);
         },
-        success() {},
+        success: (message) => toasts.push({ type: "success", message }),
+        warning: (message) => toasts.push({ type: "warning", message }),
       },
     },
     "@/contexts/BackendContext": context,
@@ -135,8 +170,13 @@ function harness({ saved, web = true, catalog = [] } = {}) {
   };
   const timers = [];
   const cache = new Map();
+  const fakeFetch = async (url, init = {}) => {
+    fetches.push({ url: String(url), headers: { ...init.headers } });
+    if (respond) return respond(String(url), init);
+    return { ok: true, status: 200, json: async () => ({ data: catalog }) };
+  };
   function load(relative) {
-    const filename = path.resolve(__dirname, "../src", relative);
+    const filename = resolveSource(relative);
     if (cache.has(filename)) return cache.get(filename).exports;
     const module = { exports: {} };
     cache.set(filename, module);
@@ -152,11 +192,8 @@ function harness({ saved, web = true, catalog = [] } = {}) {
       if (Object.hasOwn(stubs, name)) return stubs[name];
       const target = name.startsWith("@/")
         ? name.slice(2)
-        : path.relative(
-            path.resolve(__dirname, "../src"),
-            path.resolve(path.dirname(filename), name)
-          );
-      return load(`${target}.ts`);
+        : path.relative(SRC, path.resolve(path.dirname(filename), name));
+      return load(target);
     };
     new Function(
       "require",
@@ -184,7 +221,7 @@ function harness({ saved, web = true, catalog = [] } = {}) {
         return timers.length;
       },
       () => {},
-      async () => ({ ok: true, json: async () => ({ data: catalog }) }),
+      fakeFetch,
       { addEventListener() {}, removeEventListener() {} },
       { ...console, log() {} }
     );
@@ -234,27 +271,64 @@ function harness({ saved, web = true, catalog = [] } = {}) {
     select.props.onValueChange(name);
     refresh();
   };
-  const send = async (message = "Hello @image.png") => {
+  const send = async (
+    message = "Hello @image.png",
+    { activeConversation = null, fetchProcessStatuses = async () => {} } = {}
+  ) => {
     refresh();
     const { useMessageHandler } = load("hooks/useMessageHandler.ts");
     const renderHook = component(() =>
       useMessageHandler({
-        activeConversation: null,
+        activeConversation,
         conversations: [],
         selectedModel,
         isCliInstalled: true,
         updateConversation(_id, fn) {
-          fn({ messages: [] });
+          fn(conversation);
         },
-        createNewConversation() {},
+        createNewConversation(_id, _title, _messages, isStreaming) {
+          conversation.isStreaming = isStreaming;
+        },
         setActiveConversation() {},
         setupEventListenerForConversation: async () => () => {},
-        fetchProcessStatuses: async () => {},
+        fetchProcessStatuses,
       })
     );
     renderHook().setInput(message);
     await renderHook().handleSendMessage({ preventDefault() {} });
     return requests;
+  };
+  /** Runs pending short timers, then lets the async work they start settle. */
+  const flushTimers = async () => {
+    for (const fn of timers.splice(0)) await fn();
+    // Fetches are fakes, so one macrotask drains every pending microtask
+    await new Promise((resolve) => setImmediate(resolve));
+  };
+  /** Clicks Fetch Models and returns the models the picker then offers. */
+  const fetchModels = async () => {
+    const button = find(
+      settings(),
+      (node) =>
+        node.type === "Button" &&
+        Array.isArray(node.props.children) &&
+        node.props.children.includes("Fetch Models")
+    );
+    assert.ok(button, "Fetch Models button is rendered");
+    button.props.onClick();
+    await flushTimers();
+    const combo = find(settings(), (node) => node.props?.role === "combobox");
+    if (!combo) return [];
+    combo.props.onClick();
+    const items = [];
+    const collect = (tree) => {
+      if (!tree || typeof tree !== "object") return;
+      if (Array.isArray(tree)) return tree.forEach(collect);
+      if (tree.type === "CommandItem") items.push(tree);
+      collect(tree.props?.children);
+    };
+    collect(settings());
+    combo.props.onClick();
+    return items;
   };
   return {
     load,
@@ -264,189 +338,15 @@ function harness({ saved, web = true, catalog = [] } = {}) {
     update,
     refresh,
     send,
+    fetchModels,
     requests,
+    fetches,
+    toasts,
+    conversation,
+    messages: conversation.messages,
     storage,
-    flushTimers: async () => {
-      for (const fn of timers.splice(0)) await fn();
-    },
+    flushTimers,
   };
 }
 
-test("fresh MiniMax selection offers Flash first and M3; all regions/protocols reach serialized requests", async () => {
-  for (const web of [true, false]) {
-    for (const region of ["global", "cn"]) {
-      for (const apiFormat of ["openai", "anthropic"]) {
-        const app = harness({ web });
-        app.selectProvider("minimax");
-        app.update({ region, apiFormat });
-        const list = app.find(
-          app.settings(),
-          (node) => node.type === "datalist"
-        );
-        assert.deepEqual(
-          list.props.children.map((node) => node.props.value),
-          ["MiniMax-M3.1-Flash", "MiniMax-M3"]
-        );
-        const [request, message] = await app.send();
-        const config = request.body.llxprtConfig;
-        assert.equal(request.body.model, "MiniMax-M3.1-Flash");
-        assert.equal(config.model, "MiniMax-M3.1-Flash");
-        assert.equal(
-          config.provider,
-          apiFormat === "anthropic" ? "minimax-anthropic" : "minimax"
-        );
-        assert.equal(
-          config.base_url,
-          `https://${region === "global" ? "api.minimax.io" : "api.minimaxi.com"}/${apiFormat === "openai" ? "v1" : "anthropic"}`
-        );
-        if (web) {
-          assert.equal(request.baseURL, "/api");
-          assert.equal(request.url, "/start-session");
-          assert.equal(request.method, "post");
-        } else assert.equal(request.command, "start_session");
-        assert.equal(message.body.message, "Hello @image.png");
-        for (const unsupported of [
-          "thinking",
-          "reasoning_effort",
-          "output_config",
-          "service_tier",
-          "reasoning_split",
-        ])
-          assert.equal(Object.hasOwn(config, unsupported), false);
-      }
-    }
-  }
-});
-
-test("saved M3, legacy and custom IDs survive loading, settings and request serialization", async () => {
-  for (const model of ["MiniMax-M3", "MiniMax-M2.7", "custom-minimax-model"]) {
-    const app = harness({
-      saved: {
-        selectedBackend: "llxprt",
-        configs: {
-          llxprt: {
-            provider: "minimax",
-            model,
-            region: "cn",
-            apiFormat: "anthropic",
-          },
-        },
-      },
-    });
-    assert.ok(
-      app.find(
-        app.settings(),
-        (node) => node.type === "Input" && node.props.value === model
-      )
-    );
-    const [request] = await app.send();
-    assert.equal(request.body.llxprtConfig.model, model);
-    assert.equal(request.body.model, model);
-    assert.equal(
-      JSON.parse(app.storage.get("backend-state")).configs.llxprt.model,
-      model
-    );
-  }
-  const app = harness();
-  app.selectProvider("minimax");
-  const input = app.find(
-    app.settings(),
-    (node) => node.type === "Input" && node.props.list === "minimax-models"
-  );
-  input.props.onChange({ target: { value: "manually-entered-legacy" } });
-  assert.equal(
-    (await app.send())[0].body.llxprtConfig.model,
-    "manually-entered-legacy"
-  );
-});
-
-test("OpenRouter picker filters ordinary MiniMax text suggestions and sends the verified Flash route", async () => {
-  const models = [
-    { id: "other/model", name: "Other" },
-    { id: "minimax/minimax-m2.7", name: "Legacy" },
-    { id: "minimax/minimax-m3", name: "M3", context_length: 1048576 },
-    {
-      id: "minimax/minimax-m3.1-flash:free",
-      name: "Flash",
-      context_length: 1000000,
-    },
-    { id: "minimax/minimax-m3.1-flash", name: "Unverified suffix" },
-    { id: "minimax/minimax-01", name: "Old text" },
-    { id: "minimax/speech-02-hd", name: "Speech" },
-    { id: "minimax/video-01", name: "Video" },
-  ];
-  const app = harness({ catalog: models });
-  const { filterProviderModels } = app.load("utils/providerConfig.ts");
-  assert.deepEqual(filterProviderModels("openrouter", models), [
-    models[3],
-    models[2],
-    models[0],
-    models[6],
-    models[7],
-  ]);
-  assert.equal(filterProviderModels("custom", models), models);
-  app.selectProvider("openrouter");
-  app.update({ apiKey: "offline-test-key" });
-  const fetchButton = app.find(
-    app.settings(),
-    (node) =>
-      node.type === "Button" &&
-      Array.isArray(node.props.children) &&
-      node.props.children.includes("Fetch Models")
-  );
-  fetchButton.props.onClick();
-  await app.flushTimers();
-  const combo = app.find(
-    app.settings(),
-    (node) => node.props?.role === "combobox"
-  );
-  assert.ok(combo);
-  combo.props.onClick();
-  const tree = app.settings();
-  assert.equal(
-    app.find(
-      tree,
-      (node) => node.type === "CommandItem" && node.props.value === "Legacy"
-    ),
-    undefined
-  );
-  const flash = app.find(
-    tree,
-    (node) => node.type === "CommandItem" && node.props.value === "Flash"
-  );
-  assert.ok(flash);
-  flash.props.onSelect();
-  assert.equal(
-    (await app.send())[0].body.llxprtConfig.model,
-    "minimax/minimax-m3.1-flash:free"
-  );
-  app.update({ model: "minimax/minimax-m2.7" });
-  assert.equal(
-    (await app.send())[2].body.llxprtConfig.model,
-    "minimax/minimax-m2.7"
-  );
-});
-
-test("other providers retain their model and custom endpoint requests are unchanged", async () => {
-  const app = harness();
-  app.update({ model: "explicit-other-model" });
-  app.selectProvider("openai");
-  assert.equal(
-    app.refresh().state.configs.llxprt.model,
-    "explicit-other-model"
-  );
-  app.selectProvider("anthropic");
-  assert.equal(
-    app.refresh().state.configs.llxprt.model,
-    "explicit-other-model"
-  );
-  app.selectProvider("custom");
-  app.update({ model: "my-model", baseUrl: "https://example.invalid/v1" });
-  const [request] = await app.send();
-  assert.equal(request.body.llxprtConfig.provider, "custom");
-  assert.equal(request.body.llxprtConfig.model, "my-model");
-  assert.equal(
-    request.body.llxprtConfig.base_url,
-    "https://example.invalid/v1"
-  );
-});
+module.exports = { harness };

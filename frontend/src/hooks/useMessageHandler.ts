@@ -7,7 +7,7 @@ import {
   insecureEndpointWarning,
   isInsecureEndpoint,
 } from "../utils/endpointSecurity";
-import { getMiniMaxEndpoint, PROVIDER_CONFIGS } from "../utils/providerConfig";
+import { getLLxprtProvider, sessionConfig } from "../providers/llxprt";
 
 interface UseMessageHandlerProps {
   activeConversation: string | null;
@@ -105,13 +105,24 @@ export const useMessageHandler = ({
         timestamp: new Date(),
       };
 
+      // This model is refused below without contacting the backend, so it must
+      // not start a generation that no backend event would end.
+      const isModelDisabled = selectedModel === "gemini-2.5-flash-lite";
+      // Whether this submission started the generation, rather than joining a
+      // turn that was already running. Only then may a failure end it. Set in a
+      // state updater, so read it only in later updaters.
+      let startedGeneration = false;
+
       let convId: string;
       if (activeConversation) {
         convId = activeConversation;
 
         updateConversation(activeConversation, (conv) => {
           conv.messages.push(newMessage);
-          conv.isStreaming = true; // Start streaming indicator when sending message
+          if (!isModelDisabled) {
+            startedGeneration = !conv.isStreaming;
+            conv.isStreaming = true; // Start streaming indicator when sending message
+          }
         });
 
         // Check if this is the 3rd user message and generate title
@@ -126,7 +137,13 @@ export const useMessageHandler = ({
         // Use timestamp that matches backend log file naming convention
         const timestamp = Date.now();
         convId = timestamp.toString();
-        createNewConversation(convId, input.slice(0, 50), [newMessage], true);
+        startedGeneration = !isModelDisabled;
+        createNewConversation(
+          convId,
+          input.slice(0, 50),
+          [newMessage],
+          startedGeneration
+        );
         setActiveConversation(convId);
         // IMPORTANT: Wait for event listeners to be fully set up before proceeding
         await setupEventListenerForConversation(convId);
@@ -137,7 +154,7 @@ export const useMessageHandler = ({
       setInput("");
 
       // Check if user is trying to use the disabled model.
-      if (selectedModel === "gemini-2.5-flash-lite") {
+      if (isModelDisabled) {
         updateConversation(convId, (conv) => {
           conv.messages.push({
             id: (Date.now() + 1).toString(),
@@ -154,6 +171,7 @@ export const useMessageHandler = ({
         return;
       }
 
+      let messageSent = false;
       try {
         // Get backend configuration
         const apiConfig = getApiConfig();
@@ -179,31 +197,17 @@ export const useMessageHandler = ({
           );
         } else if (selectedBackend === "llxprt") {
           const llxprtCfg = backendState.configs.llxprt;
-          const baseUrl =
-            llxprtCfg.provider === "minimax"
-              ? getMiniMaxEndpoint(
-                  llxprtCfg.region ?? "global",
-                  llxprtCfg.apiFormat ?? "openai"
-                )
-              : llxprtCfg.baseUrl || undefined;
-          const provider =
-            llxprtCfg.provider === "minimax" &&
-            (llxprtCfg.apiFormat ?? "openai") === "anthropic"
-              ? "minimax-anthropic"
-              : llxprtCfg.provider;
-          llxprtConfig = {
-            provider,
-            api_key: llxprtCfg.apiKey,
-            model: llxprtCfg.model,
-            base_url: baseUrl,
-          };
+          llxprtConfig = sessionConfig(llxprtCfg);
+          const baseUrl = llxprtConfig.base_url;
           // Warn, but still start: a LAN server over HTTP may be deliberate.
           // An empty LiteLLM base URL falls back to the loopback default.
           if (llxprtCfg.apiKey && baseUrl && isInsecureEndpoint(baseUrl)) {
-            const label = (
-              PROVIDER_CONFIGS[llxprtCfg.provider]?.name ?? llxprtCfg.provider
-            ).replace(/\s*\(.*\)$/, "");
-            toast.warning(insecureEndpointWarning(label));
+            toast.warning(
+              insecureEndpointWarning(
+                getLLxprtProvider(llxprtCfg.provider)?.name ??
+                  llxprtCfg.provider
+              )
+            );
           }
           console.log(
             "🔍 [useMessageHandler] Setting llxprt_config for LLxprt:",
@@ -249,12 +253,16 @@ export const useMessageHandler = ({
           backendConfig: backendConfig, // Tauri auto-converts to backend_config
         });
 
+        messageSent = true;
+
         // Refresh process statuses after sending message
         await fetchProcessStatuses();
       } catch (error) {
         console.error("Failed to send message:", error);
 
         updateConversation(convId, (conv) => {
+          // Nothing was sent, so no backend event will end the generation
+          if (startedGeneration && !messageSent) conv.isStreaming = false;
           conv.messages.push({
             id: (Date.now() + 1).toString(),
             parts: [{ type: "text", text: `❌ **Error:** ${error}` }],
