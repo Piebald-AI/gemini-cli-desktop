@@ -25,6 +25,7 @@ export const getLanguageDisplayName = (lang: SupportedLanguage): string => {
     "zh-TW": "繁體中文",
     ru: "Русский",
     es: "Español",
+    ja: "日本語",
   };
   return names[lang];
 };
