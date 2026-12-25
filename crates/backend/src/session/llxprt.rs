@@ -276,6 +276,18 @@ mod tests {
         }
     }
 
+    /// Every variable LLxprt sessions use, as set in this process. Compare
+    /// before and after: the developer may have real values exported. Use
+    /// `assert!` rather than `assert_eq!`, which would print those keys.
+    fn parent_env() -> Vec<Option<std::ffi::OsString>> {
+        CLI_PROVIDERS
+            .iter()
+            .map(|provider| provider.api_key_var)
+            .chain(ENDPOINT_VARS)
+            .map(std::env::var_os)
+            .collect()
+    }
+
     /// Returns how `cmd` will set `name` in the child: `None` if untouched,
     /// `Some(None)` if removed, `Some(Some(v))` if set to `v`.
     fn command_env(cmd: &Command, name: &str) -> Option<Option<String>> {
@@ -371,6 +383,7 @@ mod tests {
     #[serial_test::serial]
     fn each_cli_provider_gets_its_key_and_endpoint_variables() {
         let url = "https://gateway.example/v1";
+        let before = parent_env();
         for provider in &CLI_PROVIDERS {
             let env =
                 SessionEnvironment::setup_llxprt(&config(provider.name, "m", Some(url))).unwrap();
@@ -380,7 +393,11 @@ mod tests {
                 assert_eq!(env.var(var), expected, "{} {var}", provider.name);
             }
             // The credential must never leak into the parent process environment.
-            assert!(std::env::var(provider.api_key_var).is_err());
+            assert!(
+                parent_env() == before,
+                "{} changed the parent environment",
+                provider.name
+            );
         }
     }
 
@@ -493,6 +510,7 @@ mod tests {
         let mut config2 = config("openai", "model2", Some("https://api.minimaxi.com/v1"));
         config2.api_key = "key2".to_string();
 
+        let before = parent_env();
         let env1 = SessionEnvironment::setup_llxprt(&config1).unwrap();
         let env2 = SessionEnvironment::setup_llxprt(&config2).unwrap();
 
@@ -508,8 +526,7 @@ mod tests {
         );
 
         // And neither session touched the parent process environment.
-        assert!(std::env::var("OPENAI_API_KEY").is_err());
-        assert!(std::env::var("OPENAI_BASE_URL").is_err());
+        assert!(parent_env() == before, "parent environment changed");
     }
 
     #[test]
@@ -520,14 +537,14 @@ mod tests {
             "MiniMax-M3",
             Some("https://api.minimaxi.com/anthropic"),
         );
+        let before = parent_env();
         let env = SessionEnvironment::setup_llxprt(&config).unwrap();
 
         // Applying to a Command must not mutate the parent environment.
         let mut cmd = Command::new("cmd");
         env.apply_to(&mut cmd);
 
-        assert!(std::env::var("ANTHROPIC_API_KEY").is_err());
-        assert!(std::env::var("ANTHROPIC_BASE_URL").is_err());
+        assert!(parent_env() == before, "parent environment changed");
         assert_eq!(
             command_env(&cmd, "ANTHROPIC_API_KEY"),
             Some(Some("test-key".to_string()))
