@@ -1,4 +1,7 @@
+import { authHeaders } from "./catalog.ts";
 import { defineProvider, type CatalogEntry } from "./types.ts";
+
+const BASE_URL = "https://api.trustedrouter.com/v1";
 
 /**
  * TrustedRouter lists helper models that `/chat/completions` doesn't serve;
@@ -19,9 +22,19 @@ export default defineProvider({
   tagline: "Multi-provider",
   category: "gateway",
   cliProvider: "openai",
-  baseUrl: "https://api.trustedrouter.com/v1",
+  baseUrl: BASE_URL,
   defaultModel: "deepseek/deepseek-v4-flash",
   modelPlaceholder: "deepseek/deepseek-v4-flash",
-  apiKey: { url: "https://trustedrouter.com/console/api-keys" },
-  catalog: { isChatModel: isTrustedRouterChatModel },
+  apiKey: {
+    url: "https://trustedrouter.com/console/api-keys?utm_source=gemini-cli-desktop",
+  },
+  catalog: {
+    isChatModel: isTrustedRouterChatModel,
+    // Names this app, so TrustedRouter can see where the request came from
+    request: ({ apiKey, signal }) =>
+      fetch(`${BASE_URL}/models`, {
+        headers: { ...authHeaders(apiKey), "X-Title": "Gemini CLI Desktop" },
+        signal,
+      }),
+  },
 });

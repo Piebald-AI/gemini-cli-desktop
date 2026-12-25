@@ -66,7 +66,7 @@ suggests `MiniMax-M3.1-Flash` and `MiniMax-M3`.
 | [Runcrate](https://runcrate.ai) | `https://api.runcrate.ai/v1` | `deepseek-ai/DeepSeek-V4.1-Flash` | [runcrate.ai](https://runcrate.ai/dashboard/api-keys) | Open-weight models; only text-output models are listed. |
 | [Standard Compute](https://standardcompute.com) | `https://api.stdcmpt.com/v1` | `StandardCompute` | [standardcompute.com](https://standardcompute.com) | `StandardCompute` routes each request to the cheapest enabled model that can handle it, with fallback; Fetch Models lists pinnable model ids. |
 | [Morse](https://trymorse.ai) | `https://inference.trymorse.ai/v1` | `z-ai/glm-5.3-flash-uncensored` | [console.trymorse.ai](https://console.trymorse.ai) | Private API with uncensored and standard open-weight models. |
-| [TrustedRouter](https://trustedrouter.com) | `https://api.trustedrouter.com/v1` | `deepseek/deepseek-v4-flash` | [trustedrouter.com](https://trustedrouter.com/console/api-keys) | Encrypted router with attested gateways; Fetch Models lists its full chat catalogue. |
+| [TrustedRouter](https://trustedrouter.com?utm_source=gemini-cli-desktop) | `https://api.trustedrouter.com/v1` | `deepseek/deepseek-v4-flash` | [trustedrouter.com](https://trustedrouter.com/console/api-keys?utm_source=gemini-cli-desktop) | Encrypted router with attested gateways; Fetch Models lists its full chat catalogue. |
 
 All gateways use the CLI's `openai` provider.
 

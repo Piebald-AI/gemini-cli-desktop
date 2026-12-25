@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
-import { catalogModels } from "./catalog.ts";
+import { catalogModels, fetchCatalogModels } from "./catalog.ts";
 import trustedrouter from "./trustedrouter.ts";
 
 const offered = (entries: unknown[]) =>
@@ -36,4 +36,34 @@ test("TrustedRouter offers chat models and hides ones marked as not chat", () =>
       "vendor/null-metadata",
     ]
   );
+});
+
+test("TrustedRouter's model list request names the app", async (t) => {
+  const calls: { url: string; headers: unknown }[] = [];
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async (url: string, init: { headers: unknown }) => {
+      calls.push({ url, headers: init.headers });
+      return Response.json({ data: [{ id: "deepseek/deepseek-v4-flash" }] });
+    }
+  );
+  const models = await fetchCatalogModels(trustedrouter, {
+    baseUrl: "https://api.trustedrouter.com/v1",
+    apiKey: "sk-test",
+    signal: new AbortController().signal,
+  });
+  assert.deepEqual(
+    models.map(({ id }) => id),
+    ["deepseek/deepseek-v4-flash"]
+  );
+  assert.deepEqual(calls, [
+    {
+      url: "https://api.trustedrouter.com/v1/models",
+      headers: {
+        Authorization: "Bearer sk-test",
+        "X-Title": "Gemini CLI Desktop",
+      },
+    },
+  ]);
 });
