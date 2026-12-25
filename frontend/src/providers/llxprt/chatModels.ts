@@ -98,8 +98,22 @@ function metadataSaysNonChat(entry: CatalogEntry): boolean {
   return false;
 }
 
-/** True if a catalogue entry looks like a chat model. */
+/** True if the entry's own metadata explicitly classifies it as chat. */
+function metadataSaysChat(entry: CatalogEntry): boolean {
+  const mode = entry.mode ?? record(entry.model_info)?.mode;
+  return (
+    mode === "chat" ||
+    (typeof entry.type === "string" && entry.type.toLowerCase() === "chat")
+  );
+}
+
+/**
+ * True if a catalogue entry looks like a chat model. Metadata wins; the id is
+ * only a guess, used when the entry is not explicitly classified.
+ */
 export function isChatModel(entry: CatalogEntry): boolean {
+  if (metadataSaysNonChat(entry)) return false;
+  if (metadataSaysChat(entry)) return true;
   const id = typeof entry.id === "string" ? entry.id : "";
-  return !metadataSaysNonChat(entry) && !NON_CHAT_ID.test(id);
+  return !NON_CHAT_ID.test(id);
 }

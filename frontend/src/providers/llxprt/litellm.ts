@@ -43,19 +43,25 @@ export function liteLLMCatalogueUrl(baseUrl: string): string {
 
 /**
  * The chat aliases of a `/model/info` answer, or the ids of a `/v1/models`
- * answer, sorted and each listed once.
+ * answer, sorted and each listed once. An explicit chat mode is kept, so an
+ * alias such as `audio-support` is not mistaken for an audio model.
  */
-export function liteLLMChatModels(data: unknown): { id: string }[] {
+export function liteLLMChatModels(
+  data: unknown
+): { id: string; mode?: "chat" }[] {
   const entries = (data as { data?: unknown })?.data;
-  const ids = new Set<string>();
+  const explicit = new Map<string, boolean>();
   for (const entry of Array.isArray(entries) ? entries : []) {
     const id = entry?.model_name ?? entry?.id;
-    const mode = entry?.model_info?.mode ?? "chat";
-    if (typeof id === "string" && id.trim() && mode === "chat") {
-      ids.add(id.trim());
-    }
+    const mode = entry?.model_info?.mode;
+    if (typeof id !== "string" || !id.trim()) continue;
+    if ((mode ?? "chat") !== "chat") continue;
+    const alias = id.trim();
+    explicit.set(alias, explicit.get(alias) || mode === "chat");
   }
-  return [...ids].sort().map((id) => ({ id }));
+  return [...explicit.keys()]
+    .sort()
+    .map((id) => (explicit.get(id) ? { id, mode: "chat" } : { id }));
 }
 
 /**

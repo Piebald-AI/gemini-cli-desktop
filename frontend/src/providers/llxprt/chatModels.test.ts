@@ -58,6 +58,7 @@ test("catalogue metadata overrides a chat-looking id", () => {
   assert.equal(isChatModel({ id }), true);
   for (const entry of [
     { id, mode: "embedding" },
+    { id, mode: "chat", output_modalities: ["image"] },
     { id, model_info: { mode: "image_generation" } },
     { id, type: "image" },
     { id, type: "Embedding" },
@@ -69,6 +70,8 @@ test("catalogue metadata overrides a chat-looking id", () => {
   }
   for (const entry of [
     { id, mode: "chat" },
+    { id: "audio-support", model_info: { mode: "chat" } },
+    { id: "video-helper", type: "chat" },
     { id, type: "chat" },
     { id, type: "model" },
     { id, output_modalities: ["text", "image"] },
