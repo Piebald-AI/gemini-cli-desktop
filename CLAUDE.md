@@ -24,7 +24,7 @@ Gemini CLI Desktop is a powerful, cross-platform desktop and web application tha
 - **Dual deployment modes**: Native desktop app and web application
 - **Real-time communication**: WebSocket-based event system for live updates
 - **Tool call confirmation**: User approval workflow for AI agent actions
-- **Multi-backend support**: Gemini CLI, Qwen Code, and LLxprt Code integration with support for 10+ AI providers (Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Standard Compute, Morse, Gemini, Qwen, Groq, Together, xAI, and custom endpoints)
+- **Multi-backend support**: Gemini CLI, Qwen Code, and LLxprt Code integration; LLxprt reaches many AI providers (see [PROVIDERS.md](PROVIDERS.md))
 - **Project management**: Session-based workspace management with chat history
 - **Security-first design**: Comprehensive command filtering and permission system
 - **Internationalization**: Full i18n support with language switching for English, Chinese Simplified, and Traditional Chinese
@@ -51,7 +51,7 @@ The project is organized as a Rust workspace with three main crates:
   - Comprehensive test suite with property-based testing
 - **Session Management** (`session/mod.rs`) - CLI process orchestration
   - Multi-backend support: Gemini CLI, Qwen Code, and LLxprt Code
-  - LLxprt provider configuration for 10+ AI providers (Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Standard Compute, Morse, Gemini, Qwen, Groq, Together, xAI, custom)
+  - LLxprt sessions (`session/llxprt.rs`): allowlisted CLI providers, validated model ids and base URLs; provider presets live in the frontend (see [PROVIDERS.md](PROVIDERS.md))
   - Working directory context preservation
   - Process lifecycle management
   - Authentication handling (API keys, Vertex AI, OAuth)
@@ -241,6 +241,17 @@ The project is organized as a Rust workspace with three main crates:
   - `en/translation.json` - English translations
   - `zh-CN/translation.json` - Simplified Chinese translations
   - `zh-TW/translation.json` - Traditional Chinese translations
+
+#### LLxprt Providers (`providers/llxprt/`)
+- **One file per provider preset** (`requesty.ts`, `minimax.ts`, ...) holding
+  its endpoint, CLI provider, defaults, catalogue quirks and extra settings
+- **`index.ts`** - The registry that lists every preset, plus connection
+  resolution and the session config sent to the backend
+- **`catalog.ts`** / **`chatModels.ts`** - Fetch Models, keeping only chat models
+- **`validation.ts`** - Model id and base URL allowlists, mirrored by
+  `crates/backend/src/session/llxprt.rs` and shared through `validation-cases.json`
+- No UI or backend code names a provider. To add one, follow
+  `.agents/skills/add-llxprt-provider/SKILL.md`; see [PROVIDERS.md](PROVIDERS.md)
 
 #### Utilities and Helpers
 - **`utils/backendDefaults.ts`** - Default backend configuration values
@@ -436,6 +447,10 @@ cargo bench
 ```
 
 ### Frontend Testing
+- **Unit and UI tests** with `pnpm test` (Node's built-in runner). It runs
+  every `src/**/*.test.{ts,cjs}` and `tests/**/*.test.cjs` file, so a new
+  test file needs no new npm script. `tests/support/uiHarness.cjs` drives the
+  real settings dialog and session start without a browser.
 - **ESLint** with TypeScript strict rules
 - **Type checking** with `tsc --noEmit`
 - **Format checking** with Prettier
@@ -473,7 +488,7 @@ The application implements a comprehensive security model for command execution:
   - Shows only first 4 and last 4 characters: `sk-a...xyz`
   - Prevents credential leakage in logs
   - Applied to all logging points (11 instances)
-- **SSRF Protection** (implemented in `session/mod.rs:validate_base_url()`)
+- **SSRF Protection** (LLxprt model ids and base URLs are allowlisted in `session/llxprt.rs`)
   - 5-layer security validation:
     1. HTTPS enforcement (except localhost in dev)
     2. Private IP blocking (10.x, 172.16.x, 192.168.x, 169.254.x)
@@ -772,42 +787,25 @@ interface QwenConfig {
 }
 ```
 
-**LLxprt Configuration** (NEW):
+**LLxprt Configuration**:
 ```typescript
-type LLxprtProvider = "anthropic" | "openai" | "openrouter" | "requesty" | "opper" | "api-route" | "atlascloud" | "cheaperinference" | "runcrate" | "standardcompute" | "morse" | "gemini"
-                    | "qwen" | "groq" | "together" | "xai" | "custom";
-
 interface LLxprtConfig {
   type: "llxprt";
-  provider: LLxprtProvider;
+  provider: LLxprtProvider; // a provider preset id
   apiKey: string;
   model: string;
-  baseUrl?: string;  // Required for custom providers, optional for others
+  baseUrl: string;
+  apiFormat?: "openai" | "anthropic"; // MiniMax only
+  region?: "global" | "cn";           // MiniMax only
 }
 ```
 
-**Provider-Specific Defaults** (defined in `frontend/src/utils/providerConfig.ts`):
-- **Anthropic**: `claude-sonnet-5-5`, API key format: `sk-ant-*`
-- **OpenAI**: `gpt-4o`, API key format: `sk-*`
-- **OpenRouter**: `anthropic/claude-3.5-sonnet`, base URL: `https://openrouter.ai/api/v1`
-- **Requesty**: `openai/gpt-4o-mini`, base URL: `https://router.requesty.ai/v1`
-- **Opper**: `claude-sonnet-4-6`, base URL: `https://api.opper.ai/v3/compat`
-- **API Route**: `gpt-6.1-sol`, base URL: `https://global.api-route.com/v1`. Select LLxprt Code → API Route and enter an [API key](https://www.api-route.com/api-keys); Fetch Models loads the authenticated chat catalogue. API Route is a paid third-party gateway.
-- **Atlas Cloud**: `deepseek-ai/deepseek-v4-flash`, base URL: `https://api.atlascloud.ai/v1`
-- **Cheaper Inference**: `gpt-5.4-mini`, base URL: `https://api.cheaperinference.com/v1`
-- **Runcrate**: `deepseek-ai/DeepSeek-V4.1-Flash`, base URL: `https://api.runcrate.ai/v1`. Fetch Models loads the authenticated catalogue and keeps only text-output (chat) models.
-- **Standard Compute**: `StandardCompute`, base URL: `https://api.stdcmpt.com/v1`. The `StandardCompute` model routes each request to the cheapest enabled model that can handle it, with automatic fallback; Fetch Models lists pinned model ids from `/v1/models`. Get an API key at [standardcompute.com](https://standardcompute.com).
-- **Morse**: `z-ai/glm-5.3-flash-uncensored`, base URL: `https://inference.trymorse.ai/v1`. Private, OpenAI-compatible API whose catalogue includes uncensored open-weight models; Fetch Models loads `GET /v1/models`.
-- **Gemini** (via LLxprt): `gemini-2.0-flash-exp`
-- **Qwen** (via LLxprt): `qwen-max`
-- **Groq**: `llama-3.3-70b-versatile`
-- **Together**: `meta-llama/Meta-Llama-3.1-8B-Instruct-Turbo`
-- **xAI**: `grok-2-latest`
-- **Custom**: User-defined endpoint
+The list of LLxprt providers, their endpoints, and their defaults lives in
+[PROVIDERS.md](PROVIDERS.md).
 
 #### Authentication
 - **API key storage** (encrypted/secure storage planned)
-- **Multiple provider support** (Gemini, Vertex AI, Qwen, Anthropic, OpenAI, OpenRouter, Requesty, Opper, API Route, Atlas Cloud, Cheaper Inference, Runcrate, Standard Compute, Morse, Groq, Together, xAI, custom)
+- **Multiple provider support** (see [PROVIDERS.md](PROVIDERS.md))
 - **Session-based authentication** for web mode
 - **Unified backend configuration** with validation
 - **API key format validation** for supported providers

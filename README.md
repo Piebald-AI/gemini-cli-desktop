@@ -62,7 +62,7 @@ Use with **Qwen Code:**
 
 ## Features
 
-- **Multi-model support** - Gemini 3 Pro/Flash, Gemini 2.5 Pro/Flash, Qwen Code, custom OpenAI providers
+- **Multi-model support** - Gemini CLI, Qwen Code, and LLxprt Code with many model providers (see [PROVIDERS.md](PROVIDERS.md))
 - **Visual tool confirmation** - Review and approve AI actions before execution
 - **Real-time thought process** - Watch AI reasoning unfold
 - **Code diff viewer** - Clear visualization of proposed changes
@@ -70,7 +70,7 @@ Use with **Qwen Code:**
 - **Cross-platform** - Desktop app and web interface
 - **File @-mentions** - Reference files directly in conversations
 - **MCP server integration** - Model Context Protocol support
-- **Multi-language UI** - English, Chinese (Simplified & Traditional), Russian, Spanish
+- **Multi-language UI** - English, Chinese (Simplified & Traditional), Russian, Spanish, Japanese
 
 ## Development & Building
 

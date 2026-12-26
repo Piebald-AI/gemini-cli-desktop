@@ -8,9 +8,17 @@ import zhCN from "./locales/zh-CN/translation.json";
 import zhTW from "./locales/zh-TW/translation.json";
 import ru from "./locales/ru/translation.json";
 import es from "./locales/es/translation.json";
+import ja from "./locales/ja/translation.json";
 
 // Define supported languages
-export const supportedLanguages = ["en", "zh-CN", "zh-TW", "ru", "es"] as const;
+export const supportedLanguages = [
+  "en",
+  "zh-CN",
+  "zh-TW",
+  "ru",
+  "es",
+  "ja",
+] as const;
 export type SupportedLanguage = (typeof supportedLanguages)[number];
 
 // Language names for display
@@ -20,6 +28,7 @@ export const languageNames: Record<SupportedLanguage, string> = {
   "zh-TW": "繁體中文",
   ru: "Русский",
   es: "Español",
+  ja: "日本語",
 };
 
 // Translation resources
@@ -38,6 +47,9 @@ const resources = {
   },
   es: {
     translation: es,
+  },
+  ja: {
+    translation: ja,
   },
 };
 
