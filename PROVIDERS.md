@@ -68,6 +68,7 @@ suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 | [Morse](https://trymorse.ai) | `https://inference.trymorse.ai/v1` | `z-ai/glm-5.3-flash-uncensored` | [console.trymorse.ai](https://console.trymorse.ai) | Private API with uncensored and standard open-weight models. |
 | [Impact Relay](https://impact-relay.com) | `https://api.impact-relay.com/v1` | `claude-sonnet-5-5` | [impact-relay.com](https://impact-relay.com/api-keys) | No Fetch Models; type a model id from the [docs](https://impact-relay.com/docs). |
 | [Atlara](https://atlara.ai) | `https://api.atlara.ai/v1` | `DeepSeek-V4.1-Flash` | [cloud.atlara.ai](https://cloud.atlara.ai) | Open models plus Claude, GPT and Gemini under one key; only chat models are listed. |
+| [DropRouter](https://droprouter.com) | `https://droprouter.com/v1` | `deepseek-v4.1-flash` | [droprouter.com](https://droprouter.com/#api-keys) | Prepaid; passes each request to a third-party supplier that runs the model. Fetch Models keeps only chat models. |
 
 All gateways use the CLI's `openai` provider.
 
