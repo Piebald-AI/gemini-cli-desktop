@@ -67,6 +67,7 @@ suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 | [Standard Compute](https://standardcompute.com) | `https://api.stdcmpt.com/v1` | `StandardCompute` | [standardcompute.com](https://standardcompute.com) | `StandardCompute` routes each request to the cheapest enabled model that can handle it, with fallback; Fetch Models lists pinnable model ids. |
 | [Morse](https://trymorse.ai) | `https://inference.trymorse.ai/v1` | `z-ai/glm-5.3-flash-uncensored` | [console.trymorse.ai](https://console.trymorse.ai) | Private API with uncensored and standard open-weight models. |
 | [Impact Relay](https://impact-relay.com) | `https://api.impact-relay.com/v1` | `claude-sonnet-5-5` | [impact-relay.com](https://impact-relay.com/api-keys) | No Fetch Models; type a model id from the [docs](https://impact-relay.com/docs). |
+| [Atlara](https://atlara.ai) | `https://api.atlara.ai/v1` | `DeepSeek-V4.1-Flash` | [cloud.atlara.ai](https://cloud.atlara.ai) | Open models plus Claude, GPT and Gemini under one key; only chat models are listed. |
 
 All gateways use the CLI's `openai` provider.
 
