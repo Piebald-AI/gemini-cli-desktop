@@ -51,7 +51,7 @@ hidden. A model id can always be typed by hand.
 
 MiniMax has a region (global or China) and an API format (OpenAI or
 Anthropic); together they pick one of four endpoints. The model field
-suggests `MiniMax-M3.1-Flash` and `MiniMax-M3`.
+suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 
 ### Gateways
 
