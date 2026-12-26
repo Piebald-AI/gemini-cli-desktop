@@ -24,6 +24,7 @@ import gemini from "./gemini.ts";
 import groq from "./groq.ts";
 import impactrelay from "./impactrelay.ts";
 import litellm from "./litellm.ts";
+import martllm from "./martllm.ts";
 import minimax from "./minimax.ts";
 import morse from "./morse.ts";
 import openai from "./openai.ts";
@@ -47,6 +48,7 @@ export const LLXPRT_PROVIDERS = [
   groq,
   impactrelay,
   litellm,
+  martllm,
   minimax,
   morse,
   openai,
