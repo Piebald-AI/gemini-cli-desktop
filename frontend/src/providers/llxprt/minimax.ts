@@ -5,7 +5,11 @@ import type {
 } from "../../types/backend";
 import { defineProvider } from "./types.ts";
 
-export const MINIMAX_MODELS = ["MiniMax-M3.1-Flash", "MiniMax-M3"] as const;
+export const MINIMAX_MODELS = [
+  "MiniMax-M3.1-Flash",
+  "MiniMax-M4",
+  "MiniMax-M3",
+] as const;
 
 const ENDPOINTS: Record<LLxprtRegion, Record<LLxprtApiFormat, string>> = {
   global: {
