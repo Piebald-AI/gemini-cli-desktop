@@ -241,6 +241,9 @@ export function EditRenderer({ toolCall, onConfirm }: EditRendererProps) {
                     {isFailed && !isUserRejected(toolCall) && (
                       <div className="text-xs text-red-500 flex items-center">
                         <X className="h-4 w-4 mr-1" /> {t("toolCalls.failed")}
+                        {typeof toolCall.result === "string" && (
+                          <span className="ml-2 break-words">{toolCall.result}</span>
+                        )}
                       </div>
                     )}
 
