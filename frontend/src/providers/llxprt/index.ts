@@ -20,6 +20,7 @@ import atlara from "./atlara.ts";
 import atlascloud from "./atlascloud.ts";
 import cheaperinference from "./cheaperinference.ts";
 import custom from "./custom.ts";
+import flatkey from "./flatkey.ts";
 import gemini from "./gemini.ts";
 import groq from "./groq.ts";
 import impactrelay from "./impactrelay.ts";
@@ -43,6 +44,7 @@ export const LLXPRT_PROVIDERS = [
   atlascloud,
   cheaperinference,
   custom,
+  flatkey,
   gemini,
   groq,
   impactrelay,
