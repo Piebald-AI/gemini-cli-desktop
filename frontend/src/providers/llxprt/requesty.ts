@@ -11,6 +11,7 @@ export default defineProvider({
   category: "gateway",
   cliProvider: "openai",
   baseUrl: BASE_URL,
+  defaultModel: "openai/gpt-4o-mini",
   modelPlaceholder: "openai/gpt-4o-mini",
   apiKey: { url: "https://app.requesty.ai/api-keys" },
   catalog: {

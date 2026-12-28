@@ -51,21 +51,23 @@ hidden. A model id can always be typed by hand.
 
 MiniMax has a region (global or China) and an API format (OpenAI or
 Anthropic); together they pick one of four endpoints. The model field
-suggests `MiniMax-M3.1-Flash` and `MiniMax-M3`.
+suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 
 ### Gateways
 
 | Provider | Base URL | Default model | API key | Notes |
 | --- | --- | --- | --- | --- |
-| [OpenRouter](https://openrouter.ai) | `https://openrouter.ai/api/v1` | — | [openrouter.ai/keys](https://openrouter.ai/keys) | Fetch Models hides older MiniMax text models and lists the verified MiniMax routes first. |
-| [Requesty](https://www.requesty.ai) | `https://router.requesty.ai/v1` | — | [app.requesty.ai](https://app.requesty.ai/api-keys) | Fetch Models lists the curated managed policies, falling back to the full catalogue. |
+| [OpenRouter](https://openrouter.ai) | `https://openrouter.ai/api/v1` | `anthropic/claude-sonnet-4.5` | [openrouter.ai/keys](https://openrouter.ai/keys) | Fetch Models hides older MiniMax text models and lists the verified MiniMax routes first. |
+| [Requesty](https://www.requesty.ai) | `https://router.requesty.ai/v1` | `openai/gpt-4o-mini` | [app.requesty.ai](https://app.requesty.ai/api-keys) | Fetch Models lists the curated managed policies, falling back to the full catalogue. |
 | [Opper](https://opper.ai) | `https://api.opper.ai/v3/compat` | `claude-sonnet-4-6` | [platform.opper.ai](https://platform.opper.ai) | EU-hosted. |
 | [API Route](https://www.api-route.com) | `https://global.api-route.com/v1` | `gpt-6.1-sol` | [api-route.com](https://www.api-route.com/api-keys) | Paid gateway; its catalogue mixes chat and media models. |
-| [Atlas Cloud](https://www.atlascloud.ai) | `https://api.atlascloud.ai/v1` | `deepseek-ai/deepseek-v4-flash` | [console.atlascloud.ai](https://console.atlascloud.ai/api-keys) | |
+| [Atlas Cloud](https://www.atlascloud.ai) | `https://api.atlascloud.ai/v1` | `deepseek-ai/deepseek-v4-flash` | [console.atlascloud.ai](https://console.atlascloud.ai/api-keys?utm_source=github&utm_medium=link&utm_campaign=gemini-cli-desktop) | |
 | [Cheaper Inference](https://cheaperinference.com) | `https://api.cheaperinference.com/v1` | `gpt-5.4-mini` | [cheaperinference.com](https://cheaperinference.com/signup) | |
 | [Runcrate](https://runcrate.ai) | `https://api.runcrate.ai/v1` | `deepseek-ai/DeepSeek-V4.1-Flash` | [runcrate.ai](https://runcrate.ai/dashboard/api-keys) | Open-weight models; only text-output models are listed. |
 | [Standard Compute](https://standardcompute.com) | `https://api.stdcmpt.com/v1` | `StandardCompute` | [standardcompute.com](https://standardcompute.com) | `StandardCompute` routes each request to the cheapest enabled model that can handle it, with fallback; Fetch Models lists pinnable model ids. |
 | [Morse](https://trymorse.ai) | `https://inference.trymorse.ai/v1` | `z-ai/glm-5.3-flash-uncensored` | [console.trymorse.ai](https://console.trymorse.ai) | Private API with uncensored and standard open-weight models. |
+| [Impact Relay](https://impact-relay.com) | `https://api.impact-relay.com/v1` | `claude-sonnet-5-5` | [impact-relay.com](https://impact-relay.com/api-keys) | No Fetch Models; type a model id from the [docs](https://impact-relay.com/docs). |
+| [Atlara](https://atlara.ai) | `https://api.atlara.ai/v1` | `DeepSeek-V4.1-Flash` | [cloud.atlara.ai](https://cloud.atlara.ai) | Open models plus Claude, GPT and Gemini under one key; only chat models are listed. |
 | [Hopscotch](https://hopscotchlabs.ai) | `https://api.hopscotchlabs.ai/v1` | `z-ai/glm-5.3` | [platform.hopscotchlabs.ai](https://platform.hopscotchlabs.ai/keys) | Router; model ids must include the provider (`google-aistudio/gemini-4-neon`). No Fetch Models: the API does not allow browser requests. |
 
 All gateways use the CLI's `openai` provider.

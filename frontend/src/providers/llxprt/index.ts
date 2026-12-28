@@ -16,12 +16,14 @@ import { baseUrlError, modelIdError } from "./validation.ts";
 
 import anthropic from "./anthropic.ts";
 import apiRoute from "./api-route.ts";
+import atlara from "./atlara.ts";
 import atlascloud from "./atlascloud.ts";
 import cheaperinference from "./cheaperinference.ts";
 import custom from "./custom.ts";
 import gemini from "./gemini.ts";
 import groq from "./groq.ts";
 import hopscotch from "./hopscotch.ts";
+import impactrelay from "./impactrelay.ts";
 import litellm from "./litellm.ts";
 import minimax from "./minimax.ts";
 import morse from "./morse.ts";
@@ -38,12 +40,14 @@ import xai from "./xai.ts";
 export const LLXPRT_PROVIDERS = [
   anthropic,
   apiRoute,
+  atlara,
   atlascloud,
   cheaperinference,
   custom,
   gemini,
   groq,
   hopscotch,
+  impactrelay,
   litellm,
   minimax,
   morse,
