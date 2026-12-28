@@ -26,6 +26,7 @@ import groq from "./groq.ts";
 import hopscotch from "./hopscotch.ts";
 import impactrelay from "./impactrelay.ts";
 import litellm from "./litellm.ts";
+import martllm from "./martllm.ts";
 import minimax from "./minimax.ts";
 import morse from "./morse.ts";
 import openai from "./openai.ts";
@@ -52,6 +53,7 @@ export const LLXPRT_PROVIDERS = [
   hopscotch,
   impactrelay,
   litellm,
+  martllm,
   minimax,
   morse,
   openai,
