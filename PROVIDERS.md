@@ -68,6 +68,7 @@ suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 | [Morse](https://trymorse.ai) | `https://inference.trymorse.ai/v1` | `z-ai/glm-5.3-flash-uncensored` | [console.trymorse.ai](https://console.trymorse.ai) | Private API with uncensored and standard open-weight models. |
 | [Impact Relay](https://impact-relay.com) | `https://api.impact-relay.com/v1` | `claude-sonnet-5-5` | [impact-relay.com](https://impact-relay.com/api-keys) | No Fetch Models; type a model id from the [docs](https://impact-relay.com/docs). |
 | [Atlara](https://atlara.ai) | `https://api.atlara.ai/v1` | `DeepSeek-V4.1-Flash` | [cloud.atlara.ai](https://cloud.atlara.ai) | Open models plus Claude, GPT and Gemini under one key; only chat models are listed. |
+| [Hopscotch](https://hopscotchlabs.ai) | `https://api.hopscotchlabs.ai/v1` | `z-ai/glm-5.3` | [platform.hopscotchlabs.ai](https://platform.hopscotchlabs.ai/keys) | Router; model ids must include the provider (`google-aistudio/gemini-4-neon`). No Fetch Models: the API does not allow browser requests. |
 | [TrustedRouter](https://trustedrouter.com?utm_source=gemini-cli-desktop) | `https://api.trustedrouter.com/v1` | `deepseek/deepseek-v4-flash` | [trustedrouter.com](https://trustedrouter.com/console/api-keys?utm_source=gemini-cli-desktop) | Encrypted router with attested gateways; Fetch Models lists its full chat catalogue. |
 
 All gateways use the CLI's `openai` provider.
