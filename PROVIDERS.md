@@ -70,6 +70,7 @@ suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 | [Atlara](https://atlara.ai) | `https://api.atlara.ai/v1` | `DeepSeek-V4.1-Flash` | [cloud.atlara.ai](https://cloud.atlara.ai) | Open models plus Claude, GPT and Gemini under one key; only chat models are listed. |
 | [Hopscotch](https://hopscotchlabs.ai) | `https://api.hopscotchlabs.ai/v1` | `z-ai/glm-5.3` | [platform.hopscotchlabs.ai](https://platform.hopscotchlabs.ai/keys) | Router; model ids must include the provider (`google-aistudio/gemini-4-neon`). No Fetch Models: the API does not allow browser requests. |
 | [TrustedRouter](https://trustedrouter.com?utm_source=gemini-cli-desktop) | `https://api.trustedrouter.com/v1` | `deepseek/deepseek-v4-flash` | [trustedrouter.com](https://trustedrouter.com/console/api-keys?utm_source=gemini-cli-desktop) | Encrypted router with attested gateways; Fetch Models lists its full chat catalogue. |
+| [DropRouter](https://droprouter.com) | `https://droprouter.com/v1` | `deepseek-v4.1-flash` | [droprouter.com](https://droprouter.com/#api-keys) | Prepaid; passes each request to a third-party supplier that runs the model. Fetch Models keeps only chat models. |
 
 All gateways use the CLI's `openai` provider.
 
