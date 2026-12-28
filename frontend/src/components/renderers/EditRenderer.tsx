@@ -127,14 +127,54 @@ export function EditRenderer({ toolCall, onConfirm }: EditRendererProps) {
 
   const editInfo = getEditInfo();
 
-  if (!editInfo) {
-    return null;
-  }
-
   const isPending = toolCall.status === "pending";
   const isRunning = toolCall.status === "running";
   const isCompleted = toolCall.status === "completed";
   const isFailed = toolCall.status === "failed";
+
+  const errorMessage = isFailed &&
+    !isUserRejected(toolCall) &&
+    typeof toolCall.result === "string" &&
+    toolCall.result && (
+      <div className="px-6 pb-2 text-xs text-red-500 whitespace-pre-wrap [overflow-wrap:anywhere]">
+        {toolCall.result}
+      </div>
+    );
+
+  if (!editInfo) {
+    if (!isFailed) {
+      return null;
+    }
+
+    // Edits can fail before any diff is available, so still show the failure
+    const locations = toolCall.parameters?.locations as
+      | Array<{ path: string }>
+      | undefined;
+
+    return (
+      <div className="my-4">
+        <Card className="py-3 gap-0 border-red-200 dark:border-red-800">
+          <CardHeader className="py-2 gap-0">
+            <div className="flex items-center justify-between gap-4 w-full min-w-0">
+              <div className="flex items-center gap-2 min-w-0 flex-1">
+                <Edit3 className="h-4 w-4 flex-shrink-0 text-red-500" />
+                <CardTitle className="text-sm font-mono truncate">
+                  {locations?.[0]?.path || toolCall.label || toolCall.name}
+                </CardTitle>
+              </div>
+              <div className="text-xs text-red-500 flex items-center flex-shrink-0">
+                <X className="h-4 w-4 mr-1" />{" "}
+                {isUserRejected(toolCall)
+                  ? t("toolCalls.rejected")
+                  : t("toolCalls.failed")}
+              </div>
+            </div>
+          </CardHeader>
+          {errorMessage}
+        </Card>
+      </div>
+    );
+  }
 
   // Calculate total changes for display
   const getTotalChanges = () => {
@@ -241,9 +281,6 @@ export function EditRenderer({ toolCall, onConfirm }: EditRendererProps) {
                     {isFailed && !isUserRejected(toolCall) && (
                       <div className="text-xs text-red-500 flex items-center">
                         <X className="h-4 w-4 mr-1" /> {t("toolCalls.failed")}
-                        {typeof toolCall.result === "string" && (
-                          <span className="ml-2 break-words">{toolCall.result}</span>
-                        )}
                       </div>
                     )}
 
@@ -288,6 +325,8 @@ export function EditRenderer({ toolCall, onConfirm }: EditRendererProps) {
               </CardHeader>
             </div>
           </CollapsibleTrigger>
+
+          {errorMessage}
 
           <CollapsibleContent>
             <CardContent>
