@@ -23,6 +23,7 @@ import custom from "./custom.ts";
 import droprouter from "./droprouter.ts";
 import gemini from "./gemini.ts";
 import groq from "./groq.ts";
+import hopscotch from "./hopscotch.ts";
 import impactrelay from "./impactrelay.ts";
 import litellm from "./litellm.ts";
 import minimax from "./minimax.ts";
@@ -35,6 +36,7 @@ import requesty from "./requesty.ts";
 import runcrate from "./runcrate.ts";
 import standardcompute from "./standardcompute.ts";
 import together from "./together.ts";
+import trustedrouter from "./trustedrouter.ts";
 import xai from "./xai.ts";
 
 export const LLXPRT_PROVIDERS = [
@@ -47,6 +49,7 @@ export const LLXPRT_PROVIDERS = [
   droprouter,
   gemini,
   groq,
+  hopscotch,
   impactrelay,
   litellm,
   minimax,
@@ -59,6 +62,7 @@ export const LLXPRT_PROVIDERS = [
   runcrate,
   standardcompute,
   together,
+  trustedrouter,
   xai,
 ] as const;
 
