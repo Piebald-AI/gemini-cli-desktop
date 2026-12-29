@@ -68,7 +68,7 @@ suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 | [Morse](https://trymorse.ai) | `https://inference.trymorse.ai/v1` | `z-ai/glm-5.3-flash-uncensored` | [console.trymorse.ai](https://console.trymorse.ai) | Private API with uncensored and standard open-weight models. |
 | [Impact Relay](https://impact-relay.com) | `https://api.impact-relay.com/v1` | `claude-sonnet-5-5` | [impact-relay.com](https://impact-relay.com/api-keys) | No Fetch Models; type a model id from the [docs](https://impact-relay.com/docs). |
 | [Atlara](https://atlara.ai) | `https://api.atlara.ai/v1` | `DeepSeek-V4.1-Flash` | [cloud.atlara.ai](https://cloud.atlara.ai) | Open models plus Claude, GPT and Gemini under one key; only chat models are listed. |
-| [Flatkey](https://flatkey.ai) | `https://router.flatkey.ai/v1` | `deepseek-v4-1-flash-1214` | [console.flatkey.ai](https://console.flatkey.ai/keys) | DeepSeek, Kimi, Qwen, GLM, Gemini and others under one key, paid from a prepaid balance; only chat models are listed. |
+| [Flatkey](https://flatkey.ai) | `https://router.flatkey.ai/v1` | `deepseek-v4-1-flash-1214` | [console.flatkey.ai](https://console.flatkey.ai/keys) | AI infrastructure platform with image, video and text models under one key, paid from a prepaid balance; only chat models are listed here. |
 
 All gateways use the CLI's `openai` provider.
 
