@@ -560,7 +560,6 @@ export const useConversationEvents = (
                         const preservedConfirmationRequest =
                           msgPart.toolCall.confirmationRequest;
 
-
                         // Don't overwrite a user rejection with a backend status update
                         const isCurrentlyRejected =
                           msgPart.toolCall.isUserRejected ||

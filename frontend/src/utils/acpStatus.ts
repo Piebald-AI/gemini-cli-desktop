@@ -1,6 +1,9 @@
 import type { ToolCall } from "./toolCallParser";
 
-export function mapAcpStatus(acpStatus: string | undefined, result?: unknown): ToolCall["status"] {
+export function mapAcpStatus(
+  acpStatus: string | undefined,
+  result?: unknown
+): ToolCall["status"] {
   if (!acpStatus) {
     return "pending";
   }
@@ -10,7 +13,8 @@ export function mapAcpStatus(acpStatus: string | undefined, result?: unknown): T
     case "in_progress":
       return "running";
     case "completed":
-      return typeof result === "string" && result.trimStart().startsWith("Error:")
+      return typeof result === "string" &&
+        result.trimStart().startsWith("Error:")
         ? "failed"
         : "completed";
     case "failed":
