@@ -38,6 +38,7 @@ import runcrate from "./runcrate.ts";
 import standardcompute from "./standardcompute.ts";
 import together from "./together.ts";
 import trustedrouter from "./trustedrouter.ts";
+import voight from "./voight.ts";
 import xai from "./xai.ts";
 
 export const LLXPRT_PROVIDERS = [
@@ -65,6 +66,7 @@ export const LLXPRT_PROVIDERS = [
   standardcompute,
   together,
   trustedrouter,
+  voight,
   xai,
 ] as const;
 
