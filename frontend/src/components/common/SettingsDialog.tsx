@@ -48,6 +48,7 @@ import {
   resolveConnection,
   selectionUpdates,
 } from "@/providers/llxprt";
+import custom from "@/providers/llxprt/custom";
 import { fetchCatalogModels } from "@/providers/llxprt/catalog";
 import { baseUrlError, modelIdError } from "@/providers/llxprt/validation";
 import type { CatalogModel as ProviderModel } from "@/providers/llxprt/types";
@@ -136,27 +137,37 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
 
   // Fetch models from the provider API with enhanced error handling and caching
   const fetchProviderModels = useCallback(async () => {
-    const provider = llxprtProvider;
+    const qwen = selectedBackend === "qwen";
+    const provider = qwen ? custom : llxprtProvider;
+    const { apiKey } = qwen ? qwenConfig : llxprtConfig;
     const name = provider.name;
 
-    if (!llxprtConfig.apiKey && !provider.apiKey?.optional) {
+    if (!apiKey && !provider.apiKey?.optional) {
       toast.error(`Please enter your ${name} API key first`);
       return;
     }
 
-    const baseUrl = resolveConnection(llxprtConfig).baseUrl ?? "";
+    const baseUrl = qwen
+      ? qwenConfig.baseUrl
+      : (resolveConnection(llxprtConfig).baseUrl ?? "");
+    if (qwen && (qwenConfig.useOAuth || baseUrlError(baseUrl))) {
+      toast.error("Enter a valid Qwen Code base URL first.");
+      return;
+    }
     const fetchId = ++modelFetchIdRef.current;
     const isCurrentFetch = () => fetchId === modelFetchIdRef.current;
 
     // Check cache first. Entries only match the exact API key they were
     // fetched with. Self-hosted endpoints each serve their own models.
-    const cacheKey = provider.catalog?.cachePerEndpoint
-      ? `${provider.id}:${baseUrl}`
-      : provider.id;
+    const cacheKey = qwen
+      ? `qwen-code:${baseUrl}`
+      : provider.catalog?.cachePerEndpoint
+        ? `${provider.id}:${baseUrl}`
+        : provider.id;
     const cached = modelCache[cacheKey];
     if (
       cached &&
-      cached.apiKey === llxprtConfig.apiKey &&
+      cached.apiKey === apiKey &&
       Date.now() - cached.fetchedAt < CACHE_DURATION
     ) {
       setProviderModels(cached.models);
@@ -172,16 +183,13 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       const timeoutId = setTimeout(() => controller.abort(), REQUEST_TIMEOUT);
 
       // Warn, but still send: a LAN server over HTTP may be deliberate
-      if (
-        llxprtConfig.apiKey &&
-        isInsecureEndpoint(baseUrl, document.baseURI)
-      ) {
+      if (apiKey && isInsecureEndpoint(baseUrl, document.baseURI)) {
         toast.warning(insecureEndpointWarning(name));
       }
 
       const models = await fetchCatalogModels(provider, {
         baseUrl,
-        apiKey: llxprtConfig.apiKey,
+        apiKey,
         signal: controller.signal,
       }).finally(() => clearTimeout(timeoutId));
 
@@ -201,7 +209,7 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       setModelCache((prev) => ({
         ...prev,
         [cacheKey]: {
-          apiKey: llxprtConfig.apiKey,
+          apiKey,
           models,
           fetchedAt: Date.now(),
         },
@@ -232,6 +240,8 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
       }
     }
   }, [
+    selectedBackend,
+    qwenConfig,
     llxprtConfig,
     llxprtProvider,
     modelCache,
@@ -261,7 +271,20 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
     return () => {
       if (modelFetchTimerRef.current) clearTimeout(modelFetchTimerRef.current);
     };
-  }, [llxprtConfig.provider, llxprtConfig.apiKey, llxprtConfig.baseUrl]);
+  }, [
+    selectedBackend,
+    qwenConfig.apiKey,
+    qwenConfig.baseUrl,
+    qwenConfig.useOAuth,
+    llxprtConfig.provider,
+    llxprtConfig.apiKey,
+    llxprtConfig.baseUrl,
+  ]);
+
+  const selectQwenModel = (value: string) => {
+    updateQwenConfig({ model: value });
+    onModelChange?.(value || "qwen/qwen3-coder:free");
+  };
 
   // Derive translations directly where needed; remove unused variable to satisfy TS
 
@@ -379,17 +402,53 @@ export const SettingsDialog: React.FC<SettingsDialogProps> = ({
                   </div>
 
                   <div>
-                    <label className="text-xs font-medium text-gray-600 dark:text-gray-400 mb-1 block">
-                      {t("conversations.model")}
-                    </label>
+                    <div className="flex items-center justify-between mb-1">
+                      <label className="text-xs font-medium text-gray-600 dark:text-gray-400">
+                        {t("conversations.model")}
+                      </label>
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant="outline"
+                        onClick={debouncedFetchModels}
+                        disabled={
+                          isFetchingModels ||
+                          !qwenConfig.apiKey ||
+                          !qwenConfig.baseUrl
+                        }
+                        className="h-6 text-xs"
+                      >
+                        <RefreshCw
+                          className={`h-3 w-3 mr-1 ${isFetchingModels ? "animate-spin" : ""}`}
+                        />
+                        {isFetchingModels ? "Loading..." : "Fetch Models"}
+                      </Button>
+                    </div>
+                    {providerModels.length > 0 && (
+                      <select
+                        aria-label="Fetched Qwen Code models"
+                        className="mb-2 w-full rounded-md border bg-background p-2 text-sm"
+                        value={
+                          providerModels.some((m) => m.id === qwenConfig.model)
+                            ? qwenConfig.model
+                            : ""
+                        }
+                        onChange={(e) => selectQwenModel(e.target.value)}
+                      >
+                        <option disabled value="">
+                          Select a model...
+                        </option>
+                        {providerModels.map((m) => (
+                          <option key={m.id} value={m.id}>
+                            {m.name === m.id ? m.id : `${m.name} (${m.id})`}
+                          </option>
+                        ))}
+                      </select>
+                    )}
                     <Input
                       type="text"
                       value={qwenConfig.model}
-                      onChange={(e) => {
-                        const value = e.target.value;
-                        updateQwenConfig({ model: value });
-                        onModelChange?.(value || "qwen/qwen3-coder:free");
-                      }}
+                      onChange={(e) => selectQwenModel(e.target.value)}
                       placeholder="qwen/qwen3-coder:free"
                     />
                   </div>

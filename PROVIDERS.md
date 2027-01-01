@@ -25,6 +25,12 @@ Protocol. Each CLI reaches models through its own set of providers.
 | [Qwen OAuth](https://github.com/QwenLM/qwen-code#authorization) | Sign in through the CLI; no key needed. |
 | OpenAI-compatible API key | Any endpoint; the default is [OpenRouter](https://openrouter.ai) with `qwen/qwen3-coder:free`. |
 
+In Qwen Code settings, turn off OAuth and enter the API key and base URL
+for your endpoint. **Fetch Models** reads `/models` under that URL and
+offers chat models. Picking one fills the model field. If the endpoint
+does not list models or blocks browser requests, enter the model ID
+manually. Fetching the list does not start a chat.
+
 ## LLxprt Code
 
 Every LLxprt provider below is a preset for one of the providers the LLxprt
