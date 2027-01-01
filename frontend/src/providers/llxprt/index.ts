@@ -19,6 +19,7 @@ import anthropic from "./anthropic.ts";
 import apiRoute from "./api-route.ts";
 import atlara from "./atlara.ts";
 import atlascloud from "./atlascloud.ts";
+import bf16 from "./bf16.ts";
 import cheaperinference from "./cheaperinference.ts";
 import custom from "./custom.ts";
 import droprouter from "./droprouter.ts";
@@ -49,6 +50,7 @@ export const LLXPRT_PROVIDERS = [
   apiRoute,
   atlara,
   atlascloud,
+  bf16,
   cheaperinference,
   custom,
   droprouter,
