@@ -81,7 +81,7 @@ suggests `MiniMax-M3.1-Flash`, `MiniMax-M4` and `MiniMax-M3`.
 | [DropRouter](https://droprouter.com) | `https://droprouter.com/v1` | `deepseek-v4.1-flash` | [droprouter.com](https://droprouter.com/#api-keys) | Prepaid; passes each request to a third-party supplier that runs the model. Fetch Models keeps only chat models. |
 | [QuickSilver Pro](https://quicksilverpro.io/?utm_source=gemini-cli-desktop) | `https://api.quicksilverpro.io/v1` | `deepseek-v4.1-flash-1214` | [quicksilverpro.io](https://quicksilverpro.io/dashboard/?utm_source=gemini-cli-desktop) | Paid; open-weight and hosted models under one key. Fetch Models keeps only chat models. |
 | [Flatkey](https://flatkey.ai) | `https://router.flatkey.ai/v1` | `deepseek-v4-1-flash-1214` | [console.flatkey.ai](https://console.flatkey.ai/keys) | AI infrastructure platform with image, video and text models under one key, paid from a prepaid balance; only chat models are listed here. |
-| [BF16.ai](https://bf16.ai) | `https://api.bf16.ai/v1` | `deepseek/deepseek-v4.1-flash-uncensored` | [bf16.ai/docs/api-keys](https://bf16.ai/docs/api-keys) | Prepaid API for uncensored open-weight chat models (DeepSeek, GLM, Kimi, Qwen) and `bf16/auto` router aliases; zero data retention. |
+| [BF16.ai](https://bf16.ai) | `https://api.bf16.ai/v1` | `deepseek/deepseek-v4.1-flash-uncensored` | [bf16.ai/docs/api-keys](https://bf16.ai/docs/api-keys) | Prepaid API for uncensored open-weight chat models (DeepSeek, GLM, Kimi, Qwen) and `bf16/auto` router aliases. Zero prompt and completion retention; operational metadata retained for 90 days. |
 
 All gateways use the CLI's `openai` provider.
 
