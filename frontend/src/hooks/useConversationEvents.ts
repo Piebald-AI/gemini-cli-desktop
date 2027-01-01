@@ -1,3 +1,4 @@
+import { mapAcpStatus } from "../utils/acpStatus";
 import React, { useCallback, useRef } from "react";
 import type { TextMessagePart } from "../types";
 import { listen } from "@/lib/listen";
@@ -191,24 +192,6 @@ function getToolNameFromKind(
     case "other":
     default:
       return "other";
-  }
-}
-
-function mapAcpStatus(acpStatus: string | undefined): ToolCall["status"] {
-  if (!acpStatus) {
-    return "pending";
-  }
-  switch (acpStatus) {
-    case "pending":
-      return "pending";
-    case "in_progress":
-      return "running";
-    case "completed":
-      return "completed";
-    case "failed":
-      return "failed";
-    default:
-      return "pending";
   }
 }
 
@@ -577,8 +560,6 @@ export const useConversationEvents = (
                         const preservedConfirmationRequest =
                           msgPart.toolCall.confirmationRequest;
 
-                        const newStatus = mapAcpStatus(update.status);
-
                         // Don't overwrite a user rejection with a backend status update
                         const isCurrentlyRejected =
                           msgPart.toolCall.isUserRejected ||
@@ -588,9 +569,6 @@ export const useConversationEvents = (
                             msgPart.toolCall.result.markdown ===
                               "Tool call rejected by user");
 
-                        if (!isCurrentlyRejected) {
-                          msgPart.toolCall.status = newStatus;
-                        }
                         msgPart.toolCall.confirmationRequest =
                           preservedConfirmationRequest;
 
@@ -620,6 +598,13 @@ export const useConversationEvents = (
                           } else if (typeof update.content === "string") {
                             msgPart.toolCall.result = update.content;
                           }
+                        }
+
+                        if (!isCurrentlyRejected) {
+                          msgPart.toolCall.status = mapAcpStatus(
+                            update.status,
+                            msgPart.toolCall.result
+                          );
                         }
 
                         updated = true;
