@@ -33,9 +33,18 @@ export function DefaultRenderer({ toolCall }: DefaultRendererProps) {
       }
 
       if ("content" in result && result.content) {
+        const content = Array.isArray(result.content)
+          ? result.content
+              .map((block) =>
+                typeof block?.text === "string"
+                  ? block.text
+                  : JSON.stringify(block, null, 2)
+              )
+              .join("\n")
+          : String(result.content);
         return (
           <div className="text-sm p-3 bg-muted/50 rounded whitespace-pre-wrap border">
-            {String(result.content)}
+            {content}
           </div>
         );
       }
