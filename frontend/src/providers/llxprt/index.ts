@@ -28,6 +28,7 @@ import gemini from "./gemini.ts";
 import groq from "./groq.ts";
 import hopscotch from "./hopscotch.ts";
 import impactrelay from "./impactrelay.ts";
+import infron from "./infron.ts";
 import litellm from "./litellm.ts";
 import martllm from "./martllm.ts";
 import minimax from "./minimax.ts";
@@ -59,6 +60,7 @@ export const LLXPRT_PROVIDERS = [
   groq,
   hopscotch,
   impactrelay,
+  infron,
   litellm,
   martllm,
   minimax,
