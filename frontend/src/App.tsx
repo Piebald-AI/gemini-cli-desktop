@@ -1,3 +1,9 @@
+import { isTauri } from "@tauri-apps/api/core";
+import { getVersion } from "@tauri-apps/api/app";
+import { openUrl } from "@tauri-apps/plugin-opener";
+import { toast } from "sonner";
+import i18n from "./i18n/config";
+import { newerVersion } from "./update";
 import { useState, useRef, useCallback, useMemo, useEffect } from "react";
 import {
   Routes,
@@ -631,6 +637,37 @@ function RootLayout() {
 }
 
 function App() {
+  useEffect(() => {
+    if (!isTauri()) return;
+    const controller = new AbortController();
+    async function checkRelease() {
+      const response = await fetch(
+        "https://api.github.com/repos/Piebald-AI/gemini-cli-desktop/releases/latest",
+        { signal: controller.signal }
+      );
+      if (!response.ok) return;
+      const release = await response.json();
+      const version = newerVersion(await getVersion(), release?.tag_name);
+      if (!version || controller.signal.aborted) return;
+      toast.info(i18n.t("update.available", { version }), {
+        id: "desktop-update",
+        duration: 15000,
+        action: {
+          label: i18n.t("update.view"),
+          onClick: () => {
+            void openUrl(
+              "https://github.com/Piebald-AI/gemini-cli-desktop/releases/latest"
+            ).catch(console.error);
+          },
+        },
+      });
+    }
+    void checkRelease().catch(() => {
+      // Offline startup and GitHub rate limits should not interrupt the app.
+    });
+    return () => controller.abort();
+  }, []);
+
   return (
     <>
       <Routes>

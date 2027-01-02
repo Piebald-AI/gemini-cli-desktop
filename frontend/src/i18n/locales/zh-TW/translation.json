@@ -1,4 +1,8 @@
 {
+  "update": {
+    "available": "新版本 {{version}} 已發布",
+    "view": "檢視版本"
+  },
   "common": {
     "user": "使用者",
     "cancel": "取消",

@@ -1,4 +1,8 @@
 {
+  "update": {
+    "available": "Version {{version}} is available",
+    "view": "View release"
+  },
   "common": {
     "user": "User",
     "cancel": "Cancel",
