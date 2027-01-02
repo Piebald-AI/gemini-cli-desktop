@@ -37,7 +37,7 @@ function resolveSource(relative) {
   throw new Error(`uiHarness: cannot resolve ${relative}`);
 }
 
-function harness({ saved, web = true, catalog = [], respond } = {}) {
+function harness({ saved, web = true, catalog = [], respond, onError } = {}) {
   const requests = [];
   const fetches = [];
   const toasts = [];
@@ -121,7 +121,7 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
     useBackend: () => backend,
     useBackendConfig: (name) => ({
       config: backend.state.configs[name],
-      updateConfig: name === "llxprt" ? update : () => {},
+      updateConfig: (changes) => backend.updateConfig(name, changes),
     }),
   };
   const stubs = {
@@ -146,9 +146,9 @@ function harness({ saved, web = true, catalog = [], respond } = {}) {
     },
     sonner: {
       toast: {
-        error: (error) => {
+        error: onError ?? ((error) => {
           throw new Error(error);
-        },
+        }),
         success: (message) => toasts.push({ type: "success", message }),
         warning: (message) => toasts.push({ type: "warning", message }),
       },
