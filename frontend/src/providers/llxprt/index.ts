@@ -14,6 +14,7 @@ import type {
 } from "./types.ts";
 import { baseUrlError, modelIdError } from "./validation.ts";
 
+import aiapiNetwork from "./aiapi-network.ts";
 import anthropic from "./anthropic.ts";
 import apiRoute from "./api-route.ts";
 import atlara from "./atlara.ts";
@@ -42,6 +43,7 @@ import trustedrouter from "./trustedrouter.ts";
 import xai from "./xai.ts";
 
 export const LLXPRT_PROVIDERS = [
+  aiapiNetwork,
   anthropic,
   apiRoute,
   atlara,
