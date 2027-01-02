@@ -34,6 +34,7 @@ import morse from "./morse.ts";
 import openai from "./openai.ts";
 import openrouter from "./openrouter.ts";
 import opper from "./opper.ts";
+import quicksilverpro from "./quicksilverpro.ts";
 import qwen from "./qwen.ts";
 import requesty from "./requesty.ts";
 import runcrate from "./runcrate.ts";
@@ -63,6 +64,7 @@ export const LLXPRT_PROVIDERS = [
   openai,
   openrouter,
   opper,
+  quicksilverpro,
   qwen,
   requesty,
   runcrate,
