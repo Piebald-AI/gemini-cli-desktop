@@ -10,7 +10,9 @@ export default defineProvider({
   baseUrl: "https://api.quicksilverpro.io/v1",
   defaultModel: "deepseek-v4.1-flash-1214",
   modelPlaceholder: "deepseek-v4.1-flash-1214",
-  apiKey: { url: "https://quicksilverpro.io/dashboard/?utm_source=gemini-cli-desktop" },
+  apiKey: {
+    url: "https://quicksilverpro.io/dashboard/?utm_source=gemini-cli-desktop",
+  },
   // The generic chat filter drops image and speech rows; transcription and
   // decision models also output text, so only `supported_apis` marks them
   catalog: {
