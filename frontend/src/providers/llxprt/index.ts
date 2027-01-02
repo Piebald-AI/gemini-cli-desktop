@@ -21,6 +21,7 @@ import atlascloud from "./atlascloud.ts";
 import cheaperinference from "./cheaperinference.ts";
 import custom from "./custom.ts";
 import droprouter from "./droprouter.ts";
+import flatkey from "./flatkey.ts";
 import gemini from "./gemini.ts";
 import groq from "./groq.ts";
 import hopscotch from "./hopscotch.ts";
@@ -48,6 +49,7 @@ export const LLXPRT_PROVIDERS = [
   cheaperinference,
   custom,
   droprouter,
+  flatkey,
   gemini,
   groq,
   hopscotch,
