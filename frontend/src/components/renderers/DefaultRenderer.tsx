@@ -38,7 +38,7 @@ export function DefaultRenderer({ toolCall }: DefaultRendererProps) {
               .map((block) =>
                 typeof block?.text === "string"
                   ? block.text
-                  : JSON.stringify(block, null, 2),
+                  : JSON.stringify(block, null, 2)
               )
               .join("\n")
           : String(result.content);
